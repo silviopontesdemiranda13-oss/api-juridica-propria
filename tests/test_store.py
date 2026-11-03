@@ -118,7 +118,12 @@ def test_criacao_configura_sqlite_e_tabelas(banco: Banco, tmp_path: Path) -> Non
             "entregas_webhook", "chaves_api", "auditoria",
         } <= tabelas
         migracoes = leitura.execute("SELECT versao, aplicada_em FROM _migracoes").fetchall()
-    assert [linha[0] for linha in migracoes] == [1]
+    # O registro de migrações é extensível (jobs e módulos futuros registram as
+    # suas): o que este teste fixa é que a migração do núcleo é a primeira, as
+    # demais vêm depois, em ordem, cada uma exatamente uma vez.
+    versoes = [linha[0] for linha in migracoes]
+    assert versoes[0] == 1
+    assert versoes == sorted(set(versoes))
     assert datetime.fromisoformat(migracoes[0][1]).utcoffset() is not None
 
 
@@ -600,7 +605,9 @@ def test_migracoes_futuras_aplicam_em_ordem_exatamente_uma_vez(tmp_path: Path, m
     with closing(sqlite3.connect(caminho)) as leitura:
         assert leitura.execute("SELECT valor FROM migracao_ficticia ORDER BY valor").fetchall() == [(1,), (2,), (3,)]
         aplicadas = leitura.execute("SELECT versao, aplicada_em FROM _migracoes ORDER BY versao").fetchall()
-    assert [linha[0] for linha in aplicadas] == [1, 100, 101, 102]
+    versoes = [linha[0] for linha in aplicadas]
+    assert {1, 100, 101, 102} <= set(versoes)
+    assert versoes == sorted(set(versoes))  # cada versão aplicada exatamente uma vez, em ordem
     assert all(datetime.fromisoformat(linha[1]).utcoffset() is not None for linha in aplicadas)
 
 
@@ -632,7 +639,9 @@ def test_migracao_com_falha_faz_rollback_e_nao_e_marcada(tmp_path: Path, migraco
         Banco(caminho)
     with closing(sqlite3.connect(caminho)) as leitura:
         assert leitura.execute("SELECT name FROM sqlite_master WHERE name = 'migracao_incompleta'").fetchall() == []
-        assert leitura.execute("SELECT versao FROM _migracoes ORDER BY versao").fetchall() == [(1,)]
+        versoes = [linha[0] for linha in leitura.execute("SELECT versao FROM _migracoes").fetchall()]
+        assert 100 not in versoes  # a migração que falhou não foi marcada
+        assert 1 in versoes
     with pytest.raises(sqlite3.OperationalError):
         Banco(caminho)
 
