@@ -34,6 +34,56 @@ def _reintentar(fila: FilaJobs, job: JobRecord, motivo: str) -> None:
         _LOG.warning("Job %s: %s", job.id, exc)
 
 
+def _serializar_agregado(finais: list[ResultadoFonte], candidato: ResultadoFonte) -> None:
+    """Reproduz exatamente o que ``concluir`` fará com o resultado acumulado.
+
+    A validação usa o AGREGADO real (mesma profundidade da serialização final,
+    sem gap de fronteira), acrescenta margem de envelope para consumidores
+    posteriores (resposta HTTP, logs) e exige UTF-8 válido — o SQLite rejeita
+    surrogates que ``json.dumps`` em ``str`` aceita.
+    """
+    carga: object = para_dict(tuple(finais + [candidato]))
+    for _ in range(4):  # margem: envelopes downstream ficam acima disto
+        carga = {"envelope": carga}
+    json.dumps(carga, ensure_ascii=False).encode("utf-8")
+
+
+def _validar_no_agregado(
+    candidato: ResultadoFonte,
+    finais: list[ResultadoFonte],
+    fonte: str,
+    id_job: str,
+) -> ResultadoFonte:
+    """Garante que o resultado — ou sua degradação — sobrevive ao concluir."""
+    degradado = candidato
+    try:
+        _serializar_agregado(finais, degradado)
+        return degradado
+    except (TypeError, ValueError, RecursionError) as exc:
+        _LOG.exception("Resultado não serializável da fonte %s no job %s", fonte, id_job)
+        degradado = replace(
+            degradado,
+            estado=EstadoCobertura.INDISPONIVEL,
+            erro=f"resultado não serializável: {type(exc).__name__}: {exc}",
+            resumo={},
+            observacoes=(),
+        )
+    try:
+        _serializar_agregado(finais, degradado)
+        return degradado
+    except (TypeError, ValueError, RecursionError) as exc:
+        # improvável por construção (só strings e contêineres vazios);
+        # descarta o resultado original preservando o diagnóstico da fonte
+        _LOG.exception("Degradação ainda não serializável da fonte %s no job %s", fonte, id_job)
+        return ResultadoFonte(
+            fonte=str(fonte),
+            estado=EstadoCobertura.INDISPONIVEL,
+            erro=f"resultado descartado: não serializável ({type(exc).__name__})",
+            resumo={},
+            observacoes=(),
+        )
+
+
 def _processar_job(job: JobRecord, fila: FilaJobs, banco: Banco, executor: ExecutorConsultas) -> None:
     """Executa com isolamento por fonte; erro≠vazio em todas as camadas.
 
@@ -71,21 +121,7 @@ def _processar_job(job: JobRecord, fila: FilaJobs, banco: Banco, executor: Execu
                     resumo={},
                     observacoes=(),
                 )
-            try:
-                # o resultado que chega ao concluir precisa ser serializável —
-                # inclusive o degradado; caso contrário, degrada mais fundo.
-                json.dumps(para_dict(degradado), ensure_ascii=False)
-            except (TypeError, ValueError, RecursionError) as exc:
-                _LOG.exception(
-                    "Resultado não serializável da fonte %s no job %s", resultado.fonte, job.id
-                )
-                degradado = replace(
-                    degradado,
-                    estado=EstadoCobertura.INDISPONIVEL,
-                    erro=f"resultado não serializável: {type(exc).__name__}: {exc}",
-                    resumo={},
-                    observacoes=(),
-                )
+            degradado = _validar_no_agregado(degradado, finais, resultado.fonte, job.id)
             finais.append(degradado)
         try:
             fila.concluir(job.id, job.lease_id, finais)

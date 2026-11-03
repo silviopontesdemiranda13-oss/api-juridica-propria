@@ -644,3 +644,94 @@ def test_worker_degrada_fonte_com_resumo_circular(banco: Banco) -> None:
     assert degradada.resumo == {}
     assert "não serializável" in (degradada.erro or "")
     assert banco.observacoes.contar() == 1
+
+
+def _resumo_profundo(niveis: int) -> dict:
+    """Resumo acíclico aninhado além de qualquer limite de recursão."""
+    raiz: dict = {}
+    atual = raiz
+    for _ in range(niveis):
+        atual["filho"] = {}
+        atual = atual["filho"]
+    return raiz
+
+
+@pytest.mark.parametrize("ordem", [["ruim", "boa"], ["boa", "ruim"]])
+def test_worker_degrada_fonte_com_resumo_profundamente_aninhado(banco: Banco, ordem: list) -> None:
+    """Aninhamento além do limite de recursão não derruba o job (validação no agregado real)."""
+    import sys
+
+    fila = FilaJobs(banco)
+    id_job = fila.submeter(_pedido())
+    ruim = ResultadoFonte(
+        "fonte_profunda", EstadoCobertura.COMPLETO_NO_ESCOPO,
+        resumo=_resumo_profundo(sys.getrecursionlimit() * 2),
+    )
+    boa = ResultadoFonte(
+        "fonte_boa", EstadoCobertura.COMPLETO_NO_ESCOPO, observacoes=(_observacao(_pedido().cnj),)
+    )
+    fontes = {"ruim": ruim, "boa": boa}
+    assert rodar_um(fila, banco, ExecutorFixo([fontes[chave] for chave in ordem])) is True
+
+    visao = fila.obter(id_job)
+    assert visao is not None
+    assert visao.estado is EstadoExecucao.CONCLUIDA
+    assert visao.cobertura_resumida is EstadoCobertura.PARCIAL
+    degradada = next(r for r in visao.resultados if r.fonte == "fonte_profunda")
+    assert degradada.estado is EstadoCobertura.INDISPONIVEL
+    assert degradada.resumo == {}
+    assert "não serializável" in (degradada.erro or "")
+    assert banco.observacoes.contar() == 1  # a fonte saudável permanece intacta
+
+
+@pytest.mark.parametrize("ordem", [["ruim", "boa"], ["boa", "ruim"]])
+def test_worker_degrada_fonte_com_surrogate_unicode_no_resumo(banco: Banco, ordem: list) -> None:
+    """Surrogate isolado passa no dumps em str, mas o SQLite rejeita: fonte degradada."""
+    fila = FilaJobs(banco)
+    id_job = fila.submeter(_pedido())
+    ruim = ResultadoFonte(
+        "fonte_surrogate", EstadoCobertura.COMPLETO_NO_ESCOPO, resumo={"caracter": "\ud800"}
+    )
+    boa = ResultadoFonte(
+        "fonte_boa", EstadoCobertura.COMPLETO_NO_ESCOPO, observacoes=(_observacao(_pedido().cnj),)
+    )
+    fontes = {"ruim": ruim, "boa": boa}
+    assert rodar_um(fila, banco, ExecutorFixo([fontes[chave] for chave in ordem])) is True
+
+    visao = fila.obter(id_job)
+    assert visao is not None
+    assert visao.estado is EstadoExecucao.CONCLUIDA
+    assert visao.cobertura_resumida is EstadoCobertura.PARCIAL
+    degradada = next(r for r in visao.resultados if r.fonte == "fonte_surrogate")
+    assert degradada.estado is EstadoCobertura.INDISPONIVEL
+    assert degradada.resumo == {}
+    assert "não serializável" in (degradada.erro or "")
+    assert banco.observacoes.contar() == 1
+
+
+def test_worker_degrada_fonte_com_surrogate_no_conteudo_da_observacao(banco: Banco) -> None:
+    """Surrogate no conteúdo: `Observacao.criar` já rejeita na fronteira do modelo;
+    um adaptador que construa a observação direto cai na guarda de persistência."""
+    fila = FilaJobs(banco)
+    id_job = fila.submeter(_pedido())
+    ruim = ResultadoFonte(
+        "fonte_surrogate_obs", EstadoCobertura.COMPLETO_NO_ESCOPO,
+        observacoes=(Observacao(
+            id="id_surrogate_ficticio", cnj=_pedido().cnj, tipo="capa",
+            conteudo={"caracter": "\ud800"},
+            proveniencia=Proveniencia("fonte_surrogate_obs", MOMENTO, "revisao-4"),
+            hash_conteudo="hash_ficticio", criado_em=MOMENTO,
+        ),),
+    )
+    boa = ResultadoFonte(
+        "fonte_boa", EstadoCobertura.COMPLETO_NO_ESCOPO, observacoes=(_observacao(_pedido().cnj),)
+    )
+    assert rodar_um(fila, banco, ExecutorFixo([boa, ruim])) is True
+
+    visao = fila.obter(id_job)
+    assert visao is not None
+    assert visao.estado is EstadoExecucao.CONCLUIDA
+    degradada = next(r for r in visao.resultados if r.fonte == "fonte_surrogate_obs")
+    assert degradada.estado is EstadoCobertura.INDISPONIVEL
+    assert degradada.observacoes == ()
+    assert banco.observacoes.contar() == 1  # só a fonte saudável persistiu
