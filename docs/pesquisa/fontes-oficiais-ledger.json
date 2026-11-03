@@ -1,0 +1,445 @@
+{
+  "version": 1,
+  "sources": [
+    {
+      "id": 1,
+      "url": "https://datajud-wiki.cnj.jus.br/api-publica",
+      "title": "DataJud — apresentação da API pública",
+      "accessed": "2026-11-03",
+      "quotes": [
+        {
+          "text": "A API Pública do Datajud é uma ferramenta que permite o acesso público aos metadados de processos judiciais de todo o Brasil.",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "Através dessa API, desenvolvedores e pesquisadores têm acesso a informações de capas processuais e movimentações relacionadas aos processos judiciais de todas as instâncias do Judiciário brasileiro.",
+          "added": "2026-11-03"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "url": "https://datajud-wiki.cnj.jus.br/api-publica/acesso",
+      "title": "DataJud — acesso e chave pública (valor suprimido)",
+      "accessed": "2026-11-03",
+      "quotes": [
+        {
+          "text": "A autenticação da API Pública do Datajud é realizada através de uma Chave Pública, gerada e disponibilizada pelo DPJ/CNJ.",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "a chave poderá ser alterada pelo CNJ a qualquer momento.",
+          "added": "2026-11-03"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "url": "https://atos.cnj.jus.br/atos/detalhar/3428",
+      "title": "Resolução CNJ 331/2020 — texto consolidado",
+      "accessed": "2026-11-03",
+      "quotes": [
+        {
+          "text": "O DataJud será alimentado com dados e metadados processuais relativos a todos os processos físicos ou eletrônicos, públicos ou sigilosos, de qualquer das classes previstas nas Tabelas Processuais Unificadas",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "A carga inicial do DataJud conterá, no mínimo, os processos que estejam em tramitação no Poder Judiciário e os que tenham sido baixados a partir de 1º de janeiro de 2020.",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "O fornecimento de dados além do estabelecido no ato da Presidência dependerá de requerimento do ente público ou instituição de pesquisa interessada e de termo específico a ser firmado com o CNJ, que conterá cláusula de sigilo e confidencialidade.",
+          "added": "2026-11-03"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "url": "https://docs.pdpj.jus.br/servicos-negociais/domicilio-judicial-eletronico",
+      "title": "Domicílio Judicial Eletrônico | Documentação PDPJ-Br",
+      "accessed": "2026-11-03",
+      "quotes": [
+        {
+          "text": "As APIs do Domicílio estão destinadas ao público-alvo do sistema e possibilitam às instituições que já possui sistemas internos de monitoramento das suas comunicações processuais integrar-se ao Domicílio Judicial Eletrônico e consumir os expedientes destinados a elas.",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "A funcionalidade \"Gerenciar credenciais API\" estará disponível somente para CNPJs de órgãos públicos e empresas privadas.",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "Observação: Para obter resultado na consulta será necessário enviar dataInicio com a dataFim, seguindo um intervalor de 7 dias no máximo ou o numeroProcesso.",
+          "added": "2026-11-03"
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "url": "https://docs.pdpj.jus.br/assets/files/FAQ_GeCli-b07331c9fd2a0ae8f48fdb1170e44bd7.pdf",
+      "title": "PDPJ — FAQ do Gestão de Clientes (GeCli)",
+      "accessed": "2026-11-03",
+      "quotes": [
+        {
+          "text": "Usuários externos (PF/PJ): representantes de órgãos do ecossistema de Justiça e instituições parceiras, mediante cadastro, análise e aprovação conforme as políticas do CNJ.",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "por exemplo, Consulta CPF, Consulta IES, PJe Gateway",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "O Catálogo de APIs é o módulo público do sistema que exibe todas as APIs disponíveis para integração no ecossistema da PDPJ.",
+          "added": "2026-11-03"
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "url": "https://docs.pdpj.jus.br/servicos-estruturantes/pessoas",
+      "title": "PDPJ — serviço estruturante Pessoas",
+      "accessed": "2026-11-03",
+      "quotes": [
+        {
+          "text": "O objetivo do serviço de cadastro de pessoas é armazenar de forma centralizada os dados de todas as pessoas (físicas, jurídicas e entes despersonalizados) utilizados pelos demais serviços e módulos da PDPJ, bem como pelos diversos sistemas de processo judicial eletrônico.",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "Buscar os dados de outras bases autoritativas, como o da Receita Federal, SIEEL (endereços eleitorais), etc.;",
+          "added": "2026-11-03"
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "url": "https://datajud-wiki.cnj.jus.br/api-publica/glossario",
+      "title": "DataJud — glossário do esquema público",
+      "accessed": "2026-11-03",
+      "quotes": [
+        {
+          "text": "id | text/keyword | Identificador da origem do processo no Datajud - Chave Tribunal_Classe_Grau_OrgaoJulgador_NumeroProcesso",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "movimentos.dataHora | datetime | Data e hora da ocorrência de movimentação",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "dataHoraUltimaAtualizacao | datetime | Milisegundos do atributo millisInsercao da origem do dado",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "@timestamp | datetime | Timestamp da atualização do documento no índice",
+          "added": "2026-11-03"
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "url": "https://datajud-wiki.cnj.jus.br/api-publica/termo-uso",
+      "title": "DataJud — página de termos com vínculo à versão 1.2",
+      "accessed": "2026-11-03",
+      "quotes": [
+        {
+          "text": "3.6. O CNJ não garante a precisão, integridade ou atualidade dos dados fornecidos pela API;",
+          "added": "2026-11-03"
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "url": "https://datajud-wiki.cnj.jus.br/api-publica/endpoints",
+      "title": "DataJud — relação oficial de tribunais e aliases",
+      "accessed": "2026-11-03",
+      "quotes": [
+        {
+          "text": "A API Pública do Datajud oferece várias rotas para pesquisa de informações processuais devido à natureza e organização do Judiciário brasileiro.",
+          "added": "2026-11-03"
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "url": "https://atos.cnj.jus.br/atos/detalhar/3453",
+      "title": "Portaria CNJ 160/2020 — consolidação com alterações até 374/2026",
+      "accessed": "2026-11-03",
+      "quotes": [
+        {
+          "text": "XI – polo ativo e polo passivo, quando pessoas jurídicas.",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "Os dados fornecidos pela API refletem as remessas realizadas pelos respectivos tribunais de origem, não cabendo ao Conselho Nacional de Justiça a responsabilidade por garantir sua precisão, integridade ou atualidade.",
+          "added": "2026-11-03"
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "url": "https://formularios.cnj.jus.br/wp-content/uploads/2023/11/Termos-de-uso-api-publica-V1.2.pdf",
+      "title": "DataJud — Termo de Uso v1.2, 27/11/2023",
+      "accessed": "2026-11-03",
+      "quotes": [
+        {
+          "text": "3.3. A API é fornecida exclusivamente para fins legais, não comerciais e autorizados, sendo seu uso indevido, abusivo, ilegal, malicioso ou imoral estritamente proibido.",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "3.11. O usuário concorda em não usar a API para coletar informações pessoais de terceiros.",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "3.13. O usuário concorda em não realizar mais de 120 requisições por minuto, a menos que tenha autorização expressa por escrito do CNJ.",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "3.17. O usuário concorda em não tentar contornar as medidas de segurança ou autenticação implementadas pela API.",
+          "added": "2026-11-03"
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "url": "https://www.cnj.jus.br/programas-e-acoes/processo-judicial-eletronico-pje/comunicacoes-processuais/orientacoes-aos-tribunais",
+      "title": "CNJ — DJEN e orientações de integração para tribunais",
+      "accessed": "2026-11-03",
+      "quotes": [
+        {
+          "text": "As publicações ocorrem por intermédio de APIs (Application Programming Interface) que fornecem operações de autenticação, envio e consulta de comunicações, bem como emissão de certidões de recebimento no formato PDF.",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "Para autenticação na API, é necessária a disponibilização de usuário e senha no sistema de controle de acesso do CNJ (Corporativo) com permissão de acesso à plataforma.",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "As publicações ocorrem de modo passivo, ou seja, cabe ao sistema de origem da publicação informar a data de sua disponibilização no DEJN.",
+          "added": "2026-11-03"
+        }
+      ]
+    },
+    {
+      "id": 25,
+      "url": "https://atos.cnj.jus.br/atos/detalhar/4509",
+      "title": "Resolução CNJ 455/2022 — consolidada com 569/2024 e 624/2025",
+      "accessed": "2026-11-03",
+      "quotes": [
+        {
+          "text": "Na intimação realizada pelo DJEN deverá constar, obrigatoriamente, sob pena de nulidade, a indicação do tribunal, do órgão julgador, o número único do processo, os nomes das partes, de seus advogados e os respectivos números de inscrição na OAB",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "O Domicílio Judicial Eletrônico será utilizado exclusivamente para citação por meio eletrônico e comunicações processuais que exijam vista, ciência ou intimação pessoal da parte ou de terceiros, com exceção da citação por edital, a ser realizada via DJEN.",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "O aperfeiçoamento da comunicação processual por meio eletrônico, com a correspondente abertura de prazo, se houver, ocorrerá no momento em que o destinatário, por meio do Portal de Serviços, ou por integração automatizada via consumo de API, obtiver acesso ao conteúdo da comunicação.",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "As normas previstas nesta Resolução não alcançam o Supremo Tribunal Federal que, todavia, poderá integrar-se ao Portal de Serviços, ao DJEN e ao Domicílio Eletrônico.",
+          "added": "2026-11-03"
+        }
+      ]
+    },
+    {
+      "id": 26,
+      "url": "https://docs.pdpj.jus.br/servicos-estruturantes/release-notes/cabecalho-processual",
+      "title": "Notas da versão do Cabeçalho Processual",
+      "accessed": "2026-11-03",
+      "quotes": [
+        {
+          "text": "Consultar processo por CPF",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "Consultar processo por CNPJ",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "Retirar a lista de movimentos do retorno na consulta por OAB e CPF/CNPJ",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "Descontinuar endpoint /api/v1/processos findByParametros",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "Ocultar dados das partes em processo trabalhista",
+          "added": "2026-11-03"
+        }
+      ]
+    },
+    {
+      "id": 30,
+      "url": "https://docs.pdpj.jus.br/assets/files/Manual_Jusbr-1f633a7a5628a18da9aef7066e3b6dd3.pdf",
+      "title": "docs.pdpj.jus.br › assets › filesManual do usuário",
+      "accessed": "2026-11-03",
+      "quotes": [
+        {
+          "text": "Para consultar um determinado processo, o(a) usuário(a) deve estar autenticado na plataforma do Portal de Serviços.",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "CPF da Parte;",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "CNPJ da Parte;",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "lista todos os documentos juntados no processo.",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "A quantidade e os tipos de serviços disponíveis variam de acordo com o perfil do usuário.",
+          "added": "2026-11-03"
+        }
+      ]
+    },
+    {
+      "id": 33,
+      "url": "https://docs.pdpj.jus.br/servicos-negociais/cnp/manual_usuario_cnp",
+      "title": "manual_usuario_cnp | Documentação PDPJ-Br",
+      "accessed": "2026-11-03",
+      "quotes": [
+        {
+          "text": "O acesso ao sistema se dá por meio do Portal Jus.br (www.jus.br) e apesar de diferentes usuários poderem acessar o Portal apenas Magistrados poderão ter acesso a Consulta Nacional de Pessoas.",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "CPF ou CNPJ;",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "Buscas por CPF/CNPJ devem ser feitas usando números de CPF/CNPJ válidos, do contrário um erro é exibido abaixo do campo CPF/CNPJ e o botão de Buscar não é habilitado.",
+          "added": "2026-11-03"
+        }
+      ]
+    },
+    {
+      "id": 44,
+      "url": "https://atos.cnj.jus.br/atos/detalhar/6972",
+      "title": "Portaria CNJ 374/2026 — altera a Portaria 160/2020",
+      "accessed": "2026-11-03",
+      "quotes": [
+        {
+          "text": "XI – polo ativo e polo passivo, quando pessoas jurídicas.",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "Os dados do DataJud serão encaminhados ao CNJ de forma diária.",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "Fica concedido o prazo de 180 (cento e oitenta) dias, contados da publicação desta Portaria, para que os tribunais promovam as adequações tecnológicas necessárias para garantir a remessa diária dos dados.",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "Os processos que tramitam em segredo de justiça terão seus dados excluídos ou anonimizados.",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "É vedada a modificação, distribuição, venda ou qualquer tipo de exploração comercial dos dados disponibilizados.",
+          "added": "2026-11-03"
+        }
+      ]
+    },
+    {
+      "id": 45,
+      "url": "https://atos.cnj.jus.br/atos/detalhar/92",
+      "title": "Resolução CNJ 121/2010 — consolidada, inclusive 700/2026",
+      "accessed": "2026-11-03",
+      "quotes": [
+        {
+          "text": "III – número de cadastro das partes no cadastro de contribuintes do Ministério da Fazenda;",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "II - aos incisos I, IV e V da cabeça deste artigo, nos processo sujeitos à apreciação da Justiça do Trabalho.",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "IV – inteiro teor das decisões, sentenças, votos e acórdãos.",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "Os nomes das vítimas não se incluem nos dados básicos dos processos criminais.",
+          "added": "2026-11-03"
+        }
+      ]
+    },
+    {
+      "id": 46,
+      "url": "https://docs.pdpj.jus.br/servicos-negociais/portal-servicos/introducao",
+      "title": "PDPJ — introdução e escopo do Portal Jus.br",
+      "accessed": "2026-11-03",
+      "quotes": [
+        {
+          "text": "A visualização das funcionalidades e serviços é personalizada, de acordo com o perfil do usuário, como advogados(as), magistrados(as), servidores(as) do Poder Judiciário e cidadãos e cidadãs.",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "Consultar Processo: consulta unificada a todos os processos eletrônicos em andamento nos sistemas de tramitação processual conectados à PDPJ-Br;",
+          "added": "2026-11-03"
+        }
+      ]
+    },
+    {
+      "id": 47,
+      "url": "https://docs.pdpj.jus.br/servicos-estruturantes/autenticacao-sso",
+      "title": "PDPJ — autenticação SSO e cliente de integração",
+      "accessed": "2026-11-03",
+      "quotes": [
+        {
+          "text": "Antes de mais nada, o seu sistema, módulo ou serviço deve possuir um cliente cadastrado junto ao SSO, em nome de quem serão expedidos access tokens para os usuários do seu sistema/módulo/serviço.",
+          "added": "2026-11-03"
+        }
+      ]
+    },
+    {
+      "id": 50,
+      "url": "https://api.swaggerhub.com/apis/cnj/pcp/1.0.0",
+      "title": "CNJ/PCP — contrato Swagger 2.0, versão 1.0.0 (somente documento)",
+      "accessed": "2026-11-03",
+      "quotes": [
+        {
+          "text": "\"description\": \"Método de consulta de comunicações\"",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "\"description\": \"Teor da Comunicação\"",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "\"in\": \"query\", \"name\": \"nomeParte\", \"type\": \"string\"",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "\"in\": \"query\", \"name\": \"numeroProcesso\", \"type\": \"string\"",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "\"numero_oab\": { \"type\": \"string\"",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "\"host\": \"hcomunicaapi.cnj.jus.br\", \"schemes\": [ \"https\"",
+          "added": "2026-11-03"
+        }
+      ]
+    },
+    {
+      "id": 52,
+      "url": "https://datajud-wiki.cnj.jus.br/api-publica/consideracoes_finais",
+      "title": "",
+      "accessed": "2026-11-03",
+      "quotes": [
+        {
+          "text": "A API Pública do Datajud suporta parâmetros de buscas e agregações no padrão do Elasticsearch, tornando a busca de dados mais eficiente e precisa.",
+          "added": "2026-11-03"
+        }
+      ]
+    }
+  ]
+}

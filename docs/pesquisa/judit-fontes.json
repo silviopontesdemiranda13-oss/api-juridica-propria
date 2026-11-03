@@ -1,0 +1,181 @@
+{
+  "version": 1,
+  "sources": [
+    {
+      "id": 2,
+      "url": "https://docs.judit.io/requests/requests.md",
+      "title": "",
+      "accessed": "2026-11-03",
+      "quotes": [
+        {
+          "text": "A rota de busca processual opera de forma **assíncrona**.",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "o array é a **referência de todos os anexos do processo**, e não a lista dos arquivos que a Judit já baixou.",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "**no máximo uma vez por dia**",
+          "added": "2026-11-03"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "url": "https://docs.judit.io/requests/request-document.md",
+      "title": "",
+      "accessed": "2026-11-03",
+      "quotes": [
+        {
+          "text": "A resposta da Consulta Histórica retorna um array paginado contendo exclusivamente a Capa e as Partes do processo (omitindo andamentos, anexos, fase e status).",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "Boa parte dos tribunais não publica o CPF/CNPJ das partes na capa do processo — apenas o nome.",
+          "added": "2026-11-03"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "url": "https://docs.judit.io/cache-judit/hotstorage.md",
+      "title": "",
+      "accessed": "2026-11-03",
+      "quotes": [
+        {
+          "text": "Esta rota não vai ao tribunal — ela lê o datalake da Judit",
+          "added": "2026-11-03"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "url": "https://docs.judit.io/tracking/tracking.md",
+      "title": "",
+      "accessed": "2026-11-03",
+      "quotes": [
+        {
+          "text": "Você cadastra o CNJ, define a recorrência (em dias) e a Judit consulta o tribunal para você.",
+          "added": "2026-11-03"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "url": "https://docs.judit.io/webhook/callbacks.md",
+      "title": "",
+      "accessed": "2026-11-03",
+      "quotes": [
+        {
+          "text": "**A entrega é incremental** — você pode receber várias respostas para o mesmo `request_id`.",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "Use `callback_id` como chave de idempotência: rejeite duplicatas baseado nele.",
+          "added": "2026-11-03"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "url": "https://docs.judit.io/essentials/cofre-de-credenciais.md",
+      "title": "",
+      "accessed": "2026-11-03",
+      "quotes": [
+        {
+          "text": "A Judit não cria usuários, senhas ou permissões dentro dos sistemas dos tribunais.",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "Cadastrar uma credencial no Cofre não garante, por si só, acesso a processos sigilosos ou documentos restritos.",
+          "added": "2026-11-03"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "url": "https://docs.judit.io/introduction/authentication.md",
+      "title": "",
+      "accessed": "2026-11-03",
+      "quotes": [
+        {
+          "text": "você deve incluir o cabeçalho `api-key`.",
+          "added": "2026-11-03"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "url": "https://docs.judit.io/resource/faq.md",
+      "title": "",
+      "accessed": "2026-11-03",
+      "quotes": [
+        {
+          "text": "Não. Para isso, use a consulta CNJ (`search_type = lawsuit_cnj`).",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "Verifica se **novos processos** foram abertos contra o CPF/CNPJ/OAB/Nome.",
+          "added": "2026-11-03"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "url": "https://judit.io/cobertura-dos-tribunais",
+      "title": "",
+      "accessed": "2026-11-03",
+      "quotes": [
+        {
+          "text": "Dados históricos + atualização em tempo real",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "| Tribunal | Estado | Instâncias | Sistemas | Consulta Pública |",
+          "added": "2026-11-03"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "url": "https://docs.judit.io/tracking/tracking-document.md",
+      "title": "",
+      "accessed": "2026-11-03",
+      "quotes": [
+        {
+          "text": "Diferente do monitoramento por CNJ (que vigia atualizações em um processo conhecido), aqui você descobre processos que **ainda não existiam** quando você começou a monitorar.",
+          "added": "2026-11-03"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "url": "https://docs.judit.io/cache-judit/on-demand.md",
+      "title": "",
+      "accessed": "2026-11-03",
+      "quotes": [
+        {
+          "text": "A ida ao tribunal só acontece se o número do processo **não for encontrado** em nossa base de dados.",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "Não há campo indicando se o dado veio do cache ou de uma extração nova no tribunal",
+          "added": "2026-11-03"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "url": "https://docs.judit.io/llms.txt",
+      "title": "",
+      "accessed": "2026-11-03",
+      "quotes": [
+        {
+          "text": "## Specs OpenAPI ao vivo",
+          "added": "2026-11-03"
+        }
+      ]
+    }
+  ]
+}

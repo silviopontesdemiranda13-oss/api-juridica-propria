@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "scope": "Quatro pareceres copiados integralmente; não é exportação de sessões, código legado ou evidências brutas.",
+  "files": [
+    {
+      "path": "comparativo-fornecedores.md",
+      "sha256": "0b49e50fae02b51b25266b28b882d10e4e055590a78b58125eeafa390dc19223",
+      "bytes": 15413
+    },
+    {
+      "path": "judit.md",
+      "sha256": "3e6305ec33b1ffb0b989f59ae186677e3603194206326be88b5926727d035432",
+      "bytes": 11013
+    },
+    {
+      "path": "fontes-oficiais.md",
+      "sha256": "8dcdb417e9da1b11cd54b5f7ee45cd4c865493e94e617577f89fb1e91fdf69ac",
+      "bytes": 40994
+    },
+    {
+      "path": "codigo-arquitetura.md",
+      "sha256": "8050e36ade70014dbdcbb5526f09b6273606ced5aaec9aadb4d2bde8a10b6d37",
+      "bytes": 10621
+    }
+  ]
+}

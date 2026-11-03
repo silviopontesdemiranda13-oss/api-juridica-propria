@@ -1,0 +1,225 @@
+{
+  "version": 1,
+  "sources": [
+    {
+      "id": 1,
+      "url": "https://docs.judit.io/introduction/introduction",
+      "title": "",
+      "accessed": "2026-11-03",
+      "quotes": [
+        {
+          "text": "> 🤖 A Judit cobre Justiça Estadual, Federal, Trabalhista, Eleitoral, Militar, Superior e BNMP. Autenticação é por header `api-key`. Os 3 serviços principais são `requests` (consultas assíncronas), `tracking` (monitoramento contínuo) e `lawsuits` (consultas síncronas direto do datalake JUDIT).",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "* **Consulta Processual por CNJ** — recupere a árvore completa de **um processo específico** pelo número CNJ. Sempre **on-demand**: a Judit devolve o que tem em base (se existir) e, em paralelo, vai buscar a versão mais recente no tribunal.",
+          "added": "2026-11-03"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "url": "https://docs.judit.io/resource/faq",
+      "title": "",
+      "accessed": "2026-11-03",
+      "quotes": [
+        {
+          "text": "Depende. Para acessar, é necessário fornecer credenciais do advogado via [cofre de credenciais](https://docs.judit.io/essentials/cofre-de-credenciais.md).",
+          "added": "2026-11-03"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "url": "https://api.escavador.com/v2/docs/consulta-de-processos-de-envolvidos",
+      "title": "Consulta De Processos De Envolvidos - Escavador Business API - Documentação",
+      "accessed": "2026-11-03",
+      "quotes": [
+        {
+          "text": "| `cpf_cnpj` | `string` | Opcional | CPF/CNPJ do envolvido. **Obrigatório** se `nome` não for enviado. |",
+          "added": "2026-11-03"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "url": "https://api.escavador.com/v2/docs/atualizacao-de-processos",
+      "title": "Atualizacao De Processos - Escavador Business API - Documentação",
+      "accessed": "2026-11-03",
+      "quotes": [
+        {
+          "text": "Se `autos=1`, baixa os autos completos dos processos do lote. Requer credenciais (`utilizar_certificado=1` ou `usuario` e `senha`) e não pode ser usado com `documentos_publicos`.",
+          "added": "2026-11-03"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "url": "https://api.escavador.com/v2/docs/monitoramento-de-processos",
+      "title": "Monitoramento De Processos - Escavador Business API - Documentação",
+      "accessed": "2026-11-03",
+      "quotes": [
+        {
+          "text": "| `frequencia` | `string` | Opcional | Quantidade de dias em que o robô buscará atualizações nos sistemas dos tribunais.<br>**Valores permitidos**:<br>`DIARIA`: De segunda a sexta.<br>`SEMANAL`: 1 vez na semana (O dia é escolhido pelo Escavador). <br>Default: `DIARIA`. | `DIARIA` |",
+          "added": "2026-11-03"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "url": "https://api.jusbrasil.com.br/docs/index.html",
+      "title": "Documentação de integração via API",
+      "accessed": "2026-11-03",
+      "quotes": [
+        {
+          "text": "A _Application Programming Interface_ (API) do Jusbrasil Soluções disponibiliza a desenvolvedores terceiros as funcionalidades de apoio a operações jurídicas existentes no portal.",
+          "added": "2026-11-03"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "url": "https://conteudo.jusbrasil.com.br/api",
+      "title": "APIs Jusbrasil Soluções: Dados Processuais em Tempo Real para Automação Jurídica",
+      "accessed": "2026-11-03",
+      "quotes": [
+        {
+          "text": "Não disponibiliza jurisprudência nem Jus IA via API.",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "Retorno imediato na base histórica ou busca direta nos tribunais sob demanda.",
+          "added": "2026-11-03"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "url": "https://api.jusbrasil.com.br/docs/consulta_processual_por_cpf_cnpj/index.html",
+      "title": "Consulta processual por CPF/CNPJ | Documentação de integração via API",
+      "accessed": "2026-11-03",
+      "quotes": [
+        {
+          "text": "Não são retornados nas buscas os processos que, no momento da consulta no tribunal por nossos robôs, constavam como em segredo de justiça. Normalmente consultamos os detalhes do processo no tribunal logo após a distribuição.",
+          "added": "2026-11-03"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "url": "https://api.jusbrasil.com.br/docs/distribuicao/duvidas_distribs.html",
+      "title": "Dúvidas | Documentação de integração via API",
+      "accessed": "2026-11-03",
+      "quotes": [
+        {
+          "text": "A cobertura do serviço de distribuições não é 100%. Ela abrange apenas os processos que não estão em segredo de justiça e aqueles que são visíveis nos sites dos tribunais.",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "Não. A filtragem dos processos recém-distribuídos, que correspondem às partes monitoradas, é sempre realizada com base no nome da parte. Isso ocorre porque o nome é o denominador comum entre todos os tribunais. Poucos tribunais incluem o CPF da parte, sendo que a maioria menciona apenas o nome, muitas vezes com erros de grafia. Portanto, para determinar os resultados das novas distribuições, consideramos exclusivamente o nome monitorado.",
+          "added": "2026-11-03"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "url": "https://atos.cnj.jus.br/atos/detalhar/6972",
+      "title": "https://atos.cnj.jus.br/atos/detalhar/6972",
+      "accessed": "2026-11-03",
+      "quotes": [
+        {
+          "text": "§ 2º Os dados são fornecidos exclusivamente para fins legais, não comerciais e autorizados, sendo seu uso indevido, abusivo, ilegal, malicioso ou imoral estritamente proibido.",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "§ 3º É vedada a modificação, distribuição, venda ou qualquer tipo de exploração comercial dos dados disponibilizados.",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "XI – polo ativo e polo passivo, quando pessoas jurídicas.",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "\"Art. 1º Os dados do DataJud serão encaminhados ao CNJ de forma diária.",
+          "added": "2026-11-03"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "url": "https://atos.cnj.jus.br/atos/detalhar/3453",
+      "title": "https://atos.cnj.jus.br/atos/detalhar/3453",
+      "accessed": "2026-11-03",
+      "quotes": [
+        {
+          "text": "§ 6º Os dados fornecidos pela API refletem as remessas realizadas pelos respectivos tribunais de origem, não cabendo ao Conselho Nacional de Justiça a responsabilidade por garantir sua precisão, integridade ou atualidade. [(redação dada pela Portaria n. 374, de 14.8.2026)](https://atos.cnj.jus.br/atos/detalhar/6972)",
+          "added": "2026-11-03"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "url": "https://datajud-wiki.cnj.jus.br/api-publica/glossario",
+      "title": "Glossário de Dados | Datajud-Wiki",
+      "accessed": "2026-11-03",
+      "quotes": [
+        {
+          "text": "| **id** | text/keyword | Identificador da origem do processo no Datajud - Chave **Tribunal\\_Classe\\_Grau\\_OrgaoJulgador\\_NumeroProcesso** |",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "| **dataHoraUltimaAtualizacao** | datetime | Milisegundos do atributo _millisInsercao_ da origem do dado |",
+          "added": "2026-11-03"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "url": "https://docs.pdpj.jus.br/servicos-negociais/portal-servicos/introducao",
+      "title": "Introdução | Documentação PDPJ-Br",
+      "accessed": "2026-11-03",
+      "quotes": [
+        {
+          "text": "A visualização das funcionalidades e serviços é personalizada, de acordo com o perfil do usuário, como advogados(as), magistrados(as), servidores(as) do Poder Judiciário e cidadãos e cidadãs.",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "I – Consultar Processo: consulta unificada a todos os processos eletrônicos em andamento nos sistemas de tramitação processual conectados à PDPJ-Br;",
+          "added": "2026-11-03"
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "url": "https://docs.judit.io/cache-judit/on-demand.md",
+      "title": "https://docs.judit.io/cache-judit/on-demand.md",
+      "accessed": "2026-11-03",
+      "quotes": [
+        {
+          "text": "> A ida ao tribunal só acontece se o número do processo **não for encontrado** em nossa base de dados.",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "> A resposta usa o mesmo padrão da [Consulta Síncrona ao Datalake](https://docs.judit.io/cache-judit/hotstorage.md) — `has_lawsuits` + `request_id` — mas a lista de processos vem no campo **`lawsuits`** (em vez de `response_data`). Não há campo indicando se o dado veio do cache ou de uma extração nova no tribunal; se isso for necessário para sua aplicação, utilize a [Consulta Assíncrona](https://docs.judit.io/requests/requests.md), que expõe `cached_response`.",
+          "added": "2026-11-03"
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "url": "https://atos.cnj.jus.br/atos/detalhar/4509",
+      "title": "https://atos.cnj.jus.br/atos/detalhar/4509",
+      "accessed": "2026-11-03",
+      "quotes": [
+        {
+          "text": "Art. 11. O Diário de Justiça Eletrônico Nacional (DJEN), originalmente criado pela [Resolução CNJ no 234/2016](https://atos.cnj.jus.br/atos/detalhar/2311), passa a ser regulamentado pelo presente ato normativo, constitui a plataforma de editais do CNJ e o instrumento de publicação dos atos judiciais dos órgãos do Poder Judiciário.",
+          "added": "2026-11-03"
+        },
+        {
+          "text": "I – o conteúdo dos despachos, das decisões interlocutórias, do dispositivo das sentenças e da ementa dos acórdãos, conforme previsão do [§ 3o do art. 205 do CPC/2015](http://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm);",
+          "added": "2026-11-03"
+        }
+      ]
+    }
+  ]
+}
