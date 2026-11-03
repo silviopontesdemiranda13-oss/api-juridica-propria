@@ -69,20 +69,11 @@ def processar(
         raise ValueError("limite deve ser inteiro não negativo.")
     if type(max_tentativas) is not int or max_tentativas <= 0:
         raise ValueError("max_tentativas deve ser inteiro positivo.")
-    pendentes = banco.eventos.pendentes(limite)
-    entregues = falhos = retidos = 0
-    for evento in pendentes:
-        linha = banco._conexao.execute(
-            "SELECT entregas_tentativas FROM eventos_outbox WHERE id = ?", (evento.id,),
-        ).fetchone()
-        if linha is None:
-            raise KeyError(evento.id)
-        tentativas: int = linha["entregas_tentativas"]
-        if tentativas >= max_tentativas:
-            retidos += 1
-            _LOG.warning("Evento retido pelo teto de tentativas: %s", evento.id)
-            continue
-        instante = _momento(agora)
+    instante = _momento(agora)  # relógio validado ANTES de qualquer entrega
+    janela = banco.eventos.pendentes(limite, max_tentativas)
+    retidos = banco.eventos.contar_retidos(max_tentativas)
+    entregues = falhos = 0
+    for evento in janela:
         destino = _destino_do_entregador(entregador, evento)
         try:
             resultado = entregador(evento)
@@ -93,6 +84,18 @@ def processar(
             resultado = EntregaResultado(False, None, f"exceção: {type(exc).__name__}")
         detalhe = resultado.detalhe
         with banco.transacao():
+            linha = banco._conexao.execute(
+                "SELECT entregue_em, entregas_tentativas FROM eventos_outbox WHERE id = ?",
+                (evento.id,),
+            ).fetchone()
+            if linha is None:
+                raise KeyError(evento.id)
+            if linha["entregue_em"] is not None or linha["entregas_tentativas"] >= max_tentativas:
+                # entrega redundante de consumidor concorrente: outro dono
+                # já confirmou ou o teto manda; nada é registrado nem contado
+                _LOG.warning("Tentativa redundante descartada no evento %s", evento.id)
+                continue
+            tentativa = int(linha["entregas_tentativas"]) + 1
             if resultado.sucesso:
                 banco.eventos.marcar_entregue(evento.id, instante)
             else:
@@ -106,7 +109,7 @@ def processar(
                 destino_url=destino,
                 status_http=resultado.status_http,
                 sucesso=resultado.sucesso,
-                tentativa=tentativas + 1,
+                tentativa=tentativa,
                 detalhe=detalhe,
                 em=instante,
             )
@@ -114,7 +117,7 @@ def processar(
             entregues += 1
         else:
             falhos += 1
-    return ResumoOutbox(len(pendentes), entregues, falhos, retidos)
+    return ResumoOutbox(len(janela) + retidos, entregues, falhos, retidos)
 
 
 class EntregadorWebhook:

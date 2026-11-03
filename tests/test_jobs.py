@@ -101,7 +101,9 @@ def test_submeter_devolve_uuid_e_visao_pendente(banco: Banco, relogio: Relogio) 
         criado_em=MOMENTO, estado=EstadoExecucao.PENDENTE,
     )
     assert _visao_job(fila, id_job).cobertura_resumida is EstadoCobertura.NAO_VERIFICADO
-    assert banco._conexao.execute("SELECT versao FROM _migracoes ORDER BY versao").fetchall()[-1][0] == 2
+    versoes = [linha[0] for linha in banco._conexao.execute("SELECT versao FROM _migracoes ORDER BY versao")]
+    assert 2 in versoes  # migração dos jobs aplicada
+    assert versoes == sorted(set(versoes))  # cada versão exatamente uma vez, em ordem
 
 
 def test_submissao_pendente_e_idempotente(banco: Banco, relogio: Relogio) -> None:
@@ -134,11 +136,12 @@ def test_idempotencia_so_reutiliza_pendentes(banco: Banco, destino: str) -> None
     if destino == "cancelada":
         assert fila.cancelar(id_job)
     else:
-        assert _reservar(fila).id == id_job
+        reserva = _reservar(fila)
+        assert reserva.id == id_job
         if destino == "concluida":
-            fila.concluir(id_job, [])
+            fila.concluir(id_job, reserva.lease_id, [])
         elif destino == "falhou":
-            fila.falhar(id_job, "falha fictícia")
+            fila.falhar(id_job, reserva.lease_id, "falha fictícia")
     assert fila.submeter(pedido()) != id_job
 
 
@@ -163,9 +166,10 @@ def test_cancelar_recusa_execucao_e_conclusao(banco: Banco, concluir: bool) -> N
     """Não altera jobs já reservados ou concluídos."""
     fila = FilaJobs(banco)
     id_job = fila.submeter(pedido())
-    fila.proximo()
+    reserva = fila.proximo()
+    assert reserva is not None
     if concluir:
-        fila.concluir(id_job, [])
+        fila.concluir(id_job, reserva.lease_id, [])
     anterior = _visao_job(fila, id_job)
     assert fila.cancelar(id_job) is False
     assert _visao_job(fila, id_job) == anterior
@@ -179,7 +183,7 @@ def test_proximo_reserva_job_com_lease(banco: Banco, relogio: Relogio) -> None:
     assert reserva == JobRecord(
         id=id_job, tipo="consulta_cnj", cnj=pedido().cnj, criado_por=pedido().criado_por,
         criado_em=MOMENTO, estado=EstadoExecucao.EM_EXECUCAO, tentativas=0,
-        lease_expira_em=MOMENTO + timedelta(seconds=60), erro=None,
+        lease_id=reserva.lease_id, lease_expira_em=MOMENTO + timedelta(seconds=60), erro=None,
     )
     with pytest.raises(FrozenInstanceError):
         setattr(reserva, "tentativas", 10)
@@ -247,9 +251,10 @@ def test_falhas_esgotam_tentativas_sem_sumir(banco: Banco, relogio: Relogio) -> 
     fila = FilaJobs(banco, max_tentativas=3, agora=relogio)
     id_job = fila.submeter(pedido())
     for numero in range(1, 4):
-        assert _reservar(fila).id == id_job
+        reserva = _reservar(fila)
+        assert reserva.id == id_job
         relogio.avancar(1)
-        fila.falhar(id_job, f"falha fictícia {numero}")
+        fila.falhar(id_job, reserva.lease_id, f"falha fictícia {numero}")
         visao = _visao_job(fila, id_job)
         assert visao.tentativas == numero
         assert visao.erro == f"falha fictícia {numero}"
@@ -263,9 +268,10 @@ def test_falha_pode_reenfileirar_mesmo_com_outro_pendente(banco: Banco) -> None:
     """Uma nova submissão durante a execução não impede a retomada antiga."""
     fila = FilaJobs(banco)
     antigo = fila.submeter(pedido())
-    fila.proximo()
+    reserva = fila.proximo()
+    assert reserva is not None
     novo = fila.submeter(pedido())
-    fila.falhar(antigo, "falha fictícia")
+    fila.falhar(antigo, reserva.lease_id, "falha fictícia")
     assert antigo != novo
     assert _visao_job(fila, antigo).estado is EstadoExecucao.PENDENTE
     assert _visao_job(fila, novo).estado is EstadoExecucao.PENDENTE
@@ -275,14 +281,15 @@ def test_concluir_preserva_resultados_observacoes_e_cobertura(banco: Banco, relo
     """O JSON mantém cobertura, acentos, hashes e toda a proveniência."""
     fila = FilaJobs(banco, agora=relogio)
     id_job = fila.submeter(pedido())
-    fila.proximo()
+    reserva = fila.proximo()
+    assert reserva is not None
     obs = observacao()
     resultados = [
         ResultadoFonte("fonte_ficticia", EstadoCobertura.COMPLETO_NO_ESCOPO, resumo={"nota": "ação"}, observacoes=(obs,)),
         ResultadoFonte("fonte_quebrada", EstadoCobertura.INDISPONIVEL, erro="falha fictícia"),
     ]
     relogio.avancar(10)
-    fila.concluir(id_job, resultados)
+    fila.concluir(id_job, reserva.lease_id, resultados)
     visao = _visao_job(fila, id_job)
     assert visao.estado is EstadoExecucao.CONCLUIDA
     assert visao.resultados == tuple(resultados)
@@ -297,9 +304,11 @@ def test_round_trip_preserva_datas_opcionais_ausentes(banco: Banco) -> None:
     """Não fabrica atualização da origem quando ela não foi observada."""
     fila = FilaJobs(banco)
     id_job = fila.submeter(pedido())
+    reserva = fila.proximo()
+    assert reserva is not None
     obs = replace(observacao(), proveniencia=Proveniencia("fonte_ficticia", MOMENTO, "teste-1"))
     resultado = ResultadoFonte("fonte_ficticia", EstadoCobertura.PARCIAL, observacoes=(obs,))
-    fila.concluir(id_job, [resultado])
+    fila.concluir(id_job, reserva.lease_id, [resultado])
     assert _visao_job(fila, id_job).resultados == (resultado,)
 
 
@@ -307,7 +316,9 @@ def test_conclusao_vazia_e_nao_verificado(banco: Banco) -> None:
     """Ausência de fontes não vira confirmação de inexistência."""
     fila = FilaJobs(banco)
     id_job = fila.submeter(pedido())
-    fila.concluir(id_job, [])
+    reserva = fila.proximo()
+    assert reserva is not None
+    fila.concluir(id_job, reserva.lease_id, [])
     assert _visao_job(fila, id_job).resultados == ()
     assert _visao_job(fila, id_job).cobertura_resumida is EstadoCobertura.NAO_VERIFICADO
 
@@ -316,10 +327,12 @@ def test_sucesso_apos_falha_limpa_erro_ativo(banco: Banco) -> None:
     """A falha anterior não deixa o sucesso com erro corrente."""
     fila = FilaJobs(banco)
     id_job = fila.submeter(pedido())
-    fila.proximo()
-    fila.falhar(id_job, "falha transitória fictícia")
-    assert _reservar(fila).erro == "falha transitória fictícia"
-    fila.concluir(id_job, [])
+    primeira = fila.proximo()
+    assert primeira is not None
+    fila.falhar(id_job, primeira.lease_id, "falha transitória fictícia")
+    segunda = _reservar(fila)
+    assert segunda.erro == "falha transitória fictícia"
+    fila.concluir(id_job, segunda.lease_id, [])
     assert _visao_job(fila, id_job).erro is None
     assert _visao_job(fila, id_job).tentativas == 1
 
@@ -329,7 +342,9 @@ def test_reabrir_banco_preserva_jobs_e_resultados(banco: Banco, tmp_path: Path) 
     fila = FilaJobs(banco)
     id_job = fila.submeter(pedido())
     resultado = ResultadoFonte("fonte_ficticia", EstadoCobertura.PARCIAL, observacoes=(observacao(),))
-    fila.concluir(id_job, [resultado])
+    reserva = fila.proximo()
+    assert reserva is not None
+    fila.concluir(id_job, reserva.lease_id, [resultado])
     banco.fechar()
     with Banco(tmp_path / "jobs.sqlite3") as reaberto:
         visao = FilaJobs(reaberto).obter(id_job)
@@ -353,9 +368,9 @@ def test_atualizar_id_ausente_e_erro(banco: Banco, metodo: str) -> None:
     fila = FilaJobs(banco)
     with pytest.raises(KeyError):
         if metodo == "concluir":
-            fila.concluir("id_ficticio_ausente", [])
+            fila.concluir("id_ficticio_ausente", "lease_ficticio", [])
         else:
-            fila.falhar("id_ficticio_ausente", "falha fictícia")
+            fila.falhar("id_ficticio_ausente", "lease_ficticio", "falha fictícia")
 
 
 @pytest.mark.parametrize("max_tentativas,lease_segundos", [(0, 60), (-1, 60), (3, 0), (3, -1)])

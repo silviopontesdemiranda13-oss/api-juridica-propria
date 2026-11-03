@@ -113,7 +113,7 @@ def test_tres_hits_mesmo_cnj_preservam_instancias_e_proveniencia() -> None:
     assert resultado.erro is None
     assert resultado.resumo == {
         "alias": "ficticio", "total_reportado": 3, "coletados": 3,
-        "paginas": 1, "divergentes": 0, "invalidos": 0,
+        "paginas": 1, "divergentes": 0, "invalidos": 0, "relacao_total": "eq",
     }
     assert len(resultado.observacoes) == 3
     for indice, observacao in enumerate(resultado.observacoes):

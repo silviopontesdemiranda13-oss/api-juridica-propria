@@ -12,8 +12,13 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-_PADRAO_FORMATADO = re.compile(r"^(\d{7})-(\d{2})\.(\d{4})\.(\d)\.(\d{2})\.(\d{4})$")
-_PADRAO_SO_DIGITOS = re.compile(r"^\d{20}$")
+_PADRAO_FORMATADO = re.compile(r"^([0-9]{7})-([0-9]{2})\.([0-9]{4})\.([0-9])\.([0-9]{2})\.([0-9]{4})$")
+_PADRAO_SO_DIGITOS = re.compile(r"^[0-9]{20}$")
+
+
+def _so_digitos_ascii(valor: str) -> bool:
+    """O identificador CNJ é ASCII; dígitos Unicode (ex.: arábico-indianos) não valem."""
+    return valor.isascii() and valor.isdigit()
 
 SEGMENTOS: dict[str, str] = {
     "1": "Supremo Tribunal Federal",
@@ -43,7 +48,7 @@ def digito_verificador_esperado(digitos: str) -> str:
     ``digitos`` deve ter 20 posições; as posições 7–8 (o DV informado) não
     entram no corpo do cálculo.
     """
-    if len(digitos) != 20 or not digitos.isdigit():
+    if len(digitos) != 20 or not _so_digitos_ascii(digitos):
         raise CnjInvalido(digitos, "esperado texto com 20 dígitos")
     corpo = digitos[:7] + digitos[9:]
     resto = (int(corpo) * 100) % 97
@@ -58,8 +63,8 @@ class Cnj:
     normalizado: str
 
     def __post_init__(self) -> None:
-        if len(self.normalizado) != 20 or not self.normalizado.isdigit():
-            raise CnjInvalido(self.literal, "normalizado deve ter exatamente 20 dígitos")
+        if len(self.normalizado) != 20 or not _so_digitos_ascii(self.normalizado):
+            raise CnjInvalido(self.literal, "normalizado deve ter exatamente 20 dígitos ASCII")
 
     @property
     def numero(self) -> str:

@@ -345,8 +345,8 @@ def test_recuperacao_de_leases_ocorre_uma_vez_por_chamada(
     assert _visao_job(fila, primeiro).estado is EstadoExecucao.CONCLUIDA
 
 
-def test_falha_na_persistencia_desfaz_observacoes_parciais(banco: Banco, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Observações e conclusão formam uma única unidade transacional."""
+def test_falha_na_persistencia_degrada_somente_a_fonte_defeituosa(banco: Banco, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Observação inválida degrada a própria fonte; o job conclui e documenta."""
     fila = FilaJobs(banco, agora=agora_fixo)
     id_job = fila.submeter(pedido())
     primeira = observacao()
@@ -362,31 +362,41 @@ def test_falha_na_persistencia_desfaz_observacoes_parciais(banco: Banco, monkeyp
     monkeypatch.setattr(banco.observacoes, "adicionar", falhar_na_segunda)
     executor = ExecutorFixo([ResultadoFonte("fonte_ficticia", EstadoCobertura.PARCIAL, observacoes=(primeira, segunda))])
     assert rodar_um(fila, banco, executor)
-    assert banco.observacoes.contar() == 0
-    assert _visao_job(fila, id_job).estado is EstadoExecucao.PENDENTE
-    assert _visao_job(fila, id_job).tentativas == 1
-    assert "falha fictícia de persistência" in (_visao_job(fila, id_job).erro or "")
+    assert banco.observacoes.contar() == 0  # transação da fonte foi desfeita
+    visao = _visao_job(fila, id_job)
+    assert visao.estado is EstadoExecucao.CONCLUIDA
+    assert visao.tentativas == 0
+    degradada = visao.resultados[0]
+    assert degradada.estado is EstadoCobertura.INDISPONIVEL
+    assert degradada.observacoes == ()
+    assert "falha ao persistir" in (degradada.erro or "")
+    assert "falha fictícia de persistência" in (degradada.erro or "")
 
 
-def test_falha_ao_concluir_desfaz_estado_e_observacoes(banco: Banco, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Nem uma conclusão parcialmente escrita pode sobreviver ao rollback."""
+def test_falha_ao_concluir_mantem_ingestao_idempotente_e_reabre_job(banco: Banco, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Conclusão falha depois da ingestão: observações idempotentes ficam e o job reabre.
+
+    Na retentativa a ingestão é idempotente por hash — nada se perde nem
+    duplica; o erro é da conclusão, não da coleta.
+    """
     fila = FilaJobs(banco, agora=agora_fixo)
     id_job = fila.submeter(pedido())
     concluir = fila.concluir
 
-    def concluir_com_falha(id: str, resultados: list[ResultadoFonte]) -> None:
-        """Executa a escrita real e falha antes do commit do worker."""
-        concluir(id, resultados)
-        raise RuntimeError("falha fictícia após concluir")
+    def concluir_com_falha(id: str, lease_id: str, resultados: list[ResultadoFonte]) -> None:
+        """Falha antes de qualquer escrita de conclusão."""
+        raise RuntimeError("falha fictícia antes de concluir")
 
     monkeypatch.setattr(fila, "concluir", concluir_com_falha)
     executor = ExecutorFixo([
         ResultadoFonte("fonte_ficticia", EstadoCobertura.PARCIAL, observacoes=(observacao(),)),
     ])
     assert rodar_um(fila, banco, executor)
-    assert banco.observacoes.contar() == 0
-    assert _visao_job(fila, id_job).estado is EstadoExecucao.PENDENTE
-    assert _visao_job(fila, id_job).resultados == ()
+    assert banco.observacoes.contar() == 1  # ingestão idempotente já confirmada
+    visao = _visao_job(fila, id_job)
+    assert visao.estado is EstadoExecucao.PENDENTE
+    assert visao.tentativas == 1
+    assert visao.resultados == ()
 
 
 def test_interrupcao_de_processo_nao_e_engolida(banco: Banco) -> None:

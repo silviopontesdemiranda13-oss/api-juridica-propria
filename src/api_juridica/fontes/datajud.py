@@ -22,14 +22,29 @@ _CAMPOS_CAPA: tuple[str, ...] = (
 _JANELA_ELASTICSEARCH: int = 10000
 
 
-def _decodificar_pagina(corpo: bytes) -> tuple[int, list[dict[str, Any]]]:
-    """Exige lista de hits e total inteiro, distinguindo parse de vazio válido."""
+def _decodificar_pagina(corpo: bytes) -> tuple[int, str, list[dict[str, Any]]]:
+    """Exige metadados sãos e lista de hits; distingue falha de vazio válido.
+
+    ``timed_out`` e ``_shards.failed`` são falhas explícitas da busca — nunca
+    podem virar "nenhum registro". ``hits.total.relation`` viaja junto: só
+    ``eq`` permite declarar completude.
+    """
     try:
         dados = json.loads(corpo)
     except (json.JSONDecodeError, UnicodeDecodeError) as exc:
         raise FonteIndisponivel("corpo não-JSON na resposta DataJud") from exc
     if not isinstance(dados, dict) or not isinstance(dados.get("hits"), dict):
         raise FonteIndisponivel("resposta inesperada: objeto hits ausente ou inválido")
+    if dados.get("timed_out") is True:
+        raise FonteIndisponivel("busca expirou no Elasticsearch (timed_out=true)")
+    shards = dados.get("_shards")
+    shards_falhos = shards.get("failed", 0) if isinstance(shards, dict) else 0
+    if type(shards_falhos) is not int or shards_falhos < 0:
+        raise FonteIndisponivel("resposta inesperada: _shards.failed inválido")
+    if shards_falhos:
+        raise FonteIndisponivel(
+            f"consulta com shard falho ({shards_falhos}); resultado potencialmente incompleto"
+        )
     envelope = dados["hits"]
     total = envelope.get("total")
     hits = envelope.get("hits")
@@ -37,11 +52,12 @@ def _decodificar_pagina(corpo: bytes) -> tuple[int, list[dict[str, Any]]]:
         not isinstance(total, dict)
         or type(total.get("value")) is not int
         or total["value"] < 0
+        or total.get("relation") not in ("eq", "gte")
         or not isinstance(hits, list)
         or any(not isinstance(hit, dict) or not isinstance(hit.get("_source"), dict) for hit in hits)
     ):
         raise FonteIndisponivel("resposta inesperada: total ou lista de hits inválidos")
-    return total["value"], hits
+    return total["value"], str(total["relation"]), hits
 
 
 def _atualizacao_parseavel(valor: object) -> datetime | None:
@@ -118,6 +134,7 @@ class AdaptadorDataJud(AdaptadorFonte):
             cabecalhos["Authorization"] = f"APIKey.key {self.api_key}"
         deslocamento = 0
         total: int | None = None
+        relacao_total: str | None = None
         aviso: str | None = None
         while total is None or resumo["coletados"] < min(total, self.limite_registros):
             if deslocamento >= _JANELA_ELASTICSEARCH:
@@ -138,9 +155,13 @@ class AdaptadorDataJud(AdaptadorFonte):
             if resposta.status >= 400:
                 return self._falha(f"HTTP {resposta.status} na consulta DataJud", resumo, observacoes)
             try:
-                total, hits = _decodificar_pagina(resposta.corpo)
+                total, relacao, hits = _decodificar_pagina(resposta.corpo)
             except FonteIndisponivel as exc:
                 return self._falha(exc.motivo, resumo, observacoes)
+            if relacao_total is None or relacao_total == "eq":
+                # uma página 'gte' basta para invalidar a completude declarada
+                relacao_total = relacao
+            resumo["relacao_total"] = relacao_total
             resumo["total_reportado"] = total
             resumo["paginas"] += 1
             restantes = max(0, min(total, self.limite_registros) - resumo["coletados"])
@@ -176,13 +197,16 @@ class AdaptadorDataJud(AdaptadorFonte):
                 break
             deslocamento += self.limite_pagina
         assert total is not None
-        if resumo["coletados"] >= total:
+        if resumo["coletados"] >= total and relacao_total == "eq":
             estado = EstadoCobertura.COMPLETO_NO_ESCOPO
             if total == 0:
                 resumo["nota"] = "nenhum registro retornado para o CNJ no escopo consultado"
         else:
             estado = EstadoCobertura.PARCIAL
-            resumo["aviso"] = aviso or "limite de registros atingido antes do total reportado"
+            if relacao_total != "eq":
+                resumo["aviso"] = "total reportado é limite inferior (relation=gte); completude não verificável"
+            else:
+                resumo["aviso"] = aviso or "limite de registros atingido antes do total reportado"
         logger.info(
             "Consulta DataJud: %d registros, %d páginas, %d divergentes, %d inválidos; cobertura %s",
             resumo["coletados"], resumo["paginas"], resumo["divergentes"], resumo["invalidos"], estado.value,

@@ -6,6 +6,7 @@ import hmac
 import ipaddress
 import json
 import re
+import socket
 import time
 from typing import Any
 from urllib.parse import urlsplit
@@ -48,11 +49,30 @@ def verificar(
     return True, "ok"
 
 
+def _ip_do_hostname(hostname: str) -> "ipaddress.IPv4Address | ipaddress.IPv6Address | None":
+    """Detecta IP literal em forma canônica OU alternativa de parser.
+
+    ``socket.inet_aton`` aceita as formas que clientes HTTP também aceitam:
+    decimais (``2130706433``), hexadecimais (``0x7f000001``), octais
+    (``0177.0.0.1``) e abreviadas (``127.1``) — todas apontam para loopback.
+    """
+    try:
+        return ipaddress.ip_address(hostname)
+    except ValueError:
+        pass
+    try:
+        return ipaddress.ip_address(socket.inet_aton(hostname))
+    except (OSError, ValueError):
+        return None
+
+
 def validar_destino(url: str) -> tuple[bool, str]:
     """Valida o destino com a guarda mínima offline.
 
-    A resolução DNS para IP privado só pode ser verificada em runtime real
-    (homologação), inclusive contra mudanças de resolução.
+    Nenhum IP literal é aceito — nem público, nem privado, nem em formas
+    alternativas de parser. Destinos de webhook devem ser hostnames https; a
+    resolução DNS (incluindo rebinding) só pode ser verificada em runtime
+    real, na homologação.
     """
     if url.partition(":")[0] != "https":
         return False, "esquema deve ser https"
@@ -69,6 +89,10 @@ def validar_destino(url: str) -> tuple[bool, str]:
     hostname = (destino.hostname or "").rstrip(".")
     if not hostname:
         return False, "hostname vazio"
+    if not hostname.isascii():
+        return False, "hostname inválido (não-ASCII)"
+    if "%" in hostname:
+        return False, "hostname inválido (codificação percentual)"
     if hostname == "localhost":
         return False, "localhost não é permitido"
     if destino.netloc.startswith("["):
@@ -81,19 +105,9 @@ def validar_destino(url: str) -> tuple[bool, str]:
         return False, "porta deve ser 443"
     if destino.netloc.endswith(":") or porta not in (None, 443):
         return False, "porta deve ser 443"
-    try:
-        endereco = ipaddress.ip_address(hostname)
-    except ValueError:
-        return True, "ok"
-    if (
-        endereco.is_private
-        or endereco.is_loopback
-        or endereco.is_link_local
-        or endereco.is_reserved
-        or endereco.is_multicast
-        or endereco.is_unspecified
-    ):
-        return False, "IP não público não é permitido"
+    endereco = _ip_do_hostname(hostname)
+    if endereco is not None:
+        return False, "IP literal não é permitido; use hostname https"
     return True, "ok"
 
 

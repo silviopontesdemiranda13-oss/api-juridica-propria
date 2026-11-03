@@ -64,18 +64,43 @@ class FiltrosDjen:
         }
 
 
-def _cnj_publicacao(item: dict[str, Any], filtros: FiltrosDjen) -> str:
-    """Normaliza só CNJ válido; sem identidade comprovada usa texto vazio.
+def _identidade_publicacao(item: dict[str, Any], filtros: FiltrosDjen) -> tuple[str | None, str | None]:
+    """Decide a identidade da publicação; nunca repara nem inventa número.
 
-    O filtro processual pode identificar um item sem campo numeroProcesso.
-    Um número malformado presente no item nunca é reparado nem substituído;
-    o conteúdo literal permanece integral na observação.
+    Prioriza o campo do contrato PCP (``numero_processo``); aceita também
+    ``numeroProcesso``. Número válido de processo DIVERSO do filtro é
+    divergência, não atribuição. Item sem número próprio só herda a
+    identidade quando a própria consulta é processual; em consulta nominal,
+    fica ``sem_identidade`` — observação sem processo não é armazenada.
     """
-    literal = item.get("numeroProcesso", filtros.numero_processo)
+    literal = None
+    for chave in ("numero_processo", "numeroProcesso"):
+        if item.get(chave) is not None:
+            literal = item[chave]
+            break
+    filtro = filtros.numero_processo
+    if filtro is not None:
+        # mesmo critério da montagem da query: só espaços não é filtro
+        filtro = filtro.strip() or None
+    if literal is None:
+        if filtro:
+            try:
+                return validar_cnj(filtro).normalizado, None
+            except CnjInvalido:
+                return None, "invalidos"
+        return None, "sem_identidade"
     try:
-        return validar_cnj(literal).normalizado
+        normalizado = validar_cnj(literal).normalizado
     except CnjInvalido:
-        return ""
+        return None, "invalidos"
+    if filtro:
+        try:
+            esperado = validar_cnj(filtro).normalizado
+        except CnjInvalido:
+            return None, "invalidos"
+        if normalizado != esperado:
+            return None, "divergentes"
+    return normalizado, None
 
 
 class AdaptadorDjen(AdaptadorFonte):
@@ -126,7 +151,13 @@ class AdaptadorDjen(AdaptadorFonte):
         if itens is None or any(not isinstance(item, dict) for item in itens):
             return self._falha(_ERRO_ESTRUTURA)
         observacoes: list[Observacao] = []
+        resumo: dict[str, Any] = {"encontrados": 0}
         for item in itens:
+            identidade, motivo = _identidade_publicacao(item, filtros)
+            if motivo is not None:
+                resumo[motivo] = int(resumo.get(motivo, 0)) + 1
+                continue
+            assert identidade is not None  # ausência de motivo garante identidade
             identificador = item.get("id") or item.get("hash")
             tribunal = item.get("siglaTribunal")
             proveniencia = Proveniencia(
@@ -138,8 +169,8 @@ class AdaptadorDjen(AdaptadorFonte):
                 janela_consulta=f"{filtros.inicio.isoformat()}..{filtros.fim.isoformat()}",
                 filtros=dict(filtros_dict),
             )
-            observacoes.append(Observacao.criar(_cnj_publicacao(item, filtros), "publicacao", item, proveniencia))
-        resumo: dict[str, Any] = {"encontrados": len(observacoes)}
+            observacoes.append(Observacao.criar(identidade, "publicacao", item, proveniencia))
+        resumo["encontrados"] = len(observacoes)
         if not observacoes:
             resumo["nota"] = "ausência de publicação na janela não significa ausência de movimentação"
         logger.info("Consulta DJEN: %d publicações na janela declarada", len(observacoes))

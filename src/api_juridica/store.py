@@ -345,17 +345,33 @@ class RepositorioObservacoes(_Repositorio):
     """Observações imutáveis e idempotentes por conteúdo e fonte."""
 
     def adicionar(self, obs: Observacao) -> None:
-        """Insere uma observação sem duplicar a identidade de ingestão."""
-        self._conexao.execute(
-            """INSERT OR IGNORE INTO observacoes
-               (id, cnj, tipo, conteudo_json, proveniencia_json, hash_conteudo, fonte, criado_em)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-            (
-                obs.id, obs.cnj, obs.tipo, _json(obs.conteudo),
-                _proveniencia_para_json(obs.proveniencia), obs.hash_conteudo,
-                obs.proveniencia.fonte, _data_para_texto(obs.criado_em),
-            ),
-        )
+        """Insere sem duplicar a identidade de ingestão — e sem engolir erro.
+
+        Duplicata legítima (mesma chave de idempotência) é no-op; qualquer
+        outra violação de integridade (ex.: campo obrigatório ausente) precisa
+        estourar, nunca fingir ingestão bem-sucedida.
+        """
+        try:
+            self._conexao.execute(
+                """INSERT INTO observacoes
+                   (id, cnj, tipo, conteudo_json, proveniencia_json, hash_conteudo, fonte, criado_em)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    obs.id, obs.cnj, obs.tipo, _json(obs.conteudo),
+                    _proveniencia_para_json(obs.proveniencia), obs.hash_conteudo,
+                    obs.proveniencia.fonte, _data_para_texto(obs.criado_em),
+                ),
+            )
+        except sqlite3.IntegrityError as exc:
+            if "UNIQUE" not in str(exc):
+                raise  # violação fora da chave de idempotência (ex.: NOT NULL)
+            duplicada = self._conexao.execute(
+                """SELECT 1 FROM observacoes
+                   WHERE cnj = ? AND tipo = ? AND hash_conteudo = ? AND fonte = ?""",
+                (obs.cnj, obs.tipo, obs.hash_conteudo, obs.proveniencia.fonte),
+            ).fetchone()
+            if duplicada is None:
+                raise
 
     def por_cnj(self, cnj: str) -> list[Observacao]:
         """Lista observações do CNJ por instante de criação crescente."""
@@ -378,17 +394,29 @@ class RepositorioProcessos(_Repositorio):
     """Instâncias conhecidas, sem inferir inexistência de processos."""
 
     def registrar_instancia(self, cnj: str, instancia: Instancia) -> None:
-        """Registra identidade única inclusive quando campos opcionais são NULL."""
-        self._conexao.execute(
-            """INSERT INTO instancias
-               (cnj, fonte, tribunal, grau, sistema, id_origem, primeiro_registro)
-               VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING""",
-            (
-                cnj, instancia.fonte, instancia.tribunal, instancia.grau,
-                instancia.sistema, instancia.id_origem,
-                _data_opcional_para_texto(instancia.primeiro_registro),
-            ),
-        )
+        """Registra identidade única; violação de integridade sempre estoura."""
+        try:
+            self._conexao.execute(
+                """INSERT INTO instancias
+                   (cnj, fonte, tribunal, grau, sistema, id_origem, primeiro_registro)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    cnj, instancia.fonte, instancia.tribunal, instancia.grau,
+                    instancia.sistema, instancia.id_origem,
+                    _data_opcional_para_texto(instancia.primeiro_registro),
+                ),
+            )
+        except sqlite3.IntegrityError as exc:
+            if "UNIQUE" not in str(exc):
+                raise  # violação fora da identidade (ex.: NOT NULL)
+            duplicada = self._conexao.execute(
+                """SELECT 1 FROM instancias WHERE cnj = ? AND fonte = ? AND grau IS ?
+                   AND tribunal IS ? AND sistema IS ? AND id_origem IS ?""",
+                (cnj, instancia.fonte, instancia.grau, instancia.tribunal,
+                 instancia.sistema, instancia.id_origem),
+            ).fetchone()
+            if duplicada is None:
+                raise
 
     def instancias(self, cnj: str) -> list[Instancia]:
         """Recupera instâncias na ordem do primeiro armazenamento."""
@@ -420,16 +448,27 @@ class RepositorioPartes(_Repositorio):
     """Partes vinculadas a CNJ com a proveniência original preservada."""
 
     def registrar(self, cnj: str, parte: Parte, proveniencia: Proveniencia) -> None:
-        """Registra a identidade da parte sem substituir dados anteriores."""
-        self._conexao.execute(
-            """INSERT INTO partes
-               (cnj, nome, polo, documento, origem_documento, advogados_json, proveniencia_json)
-               VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING""",
-            (
-                cnj, parte.nome, parte.polo, parte.documento, parte.origem_documento,
-                _json(parte.advogados), _proveniencia_para_json(proveniencia),
-            ),
-        )
+        """Registra a identidade da parte; violação de integridade sempre estoura."""
+        try:
+            self._conexao.execute(
+                """INSERT INTO partes
+                   (cnj, nome, polo, documento, origem_documento, advogados_json, proveniencia_json)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    cnj, parte.nome, parte.polo, parte.documento, parte.origem_documento,
+                    _json(parte.advogados), _proveniencia_para_json(proveniencia),
+                ),
+            )
+        except sqlite3.IntegrityError as exc:
+            if "UNIQUE" not in str(exc):
+                raise  # violação fora da identidade (ex.: NOT NULL)
+            duplicada = self._conexao.execute(
+                """SELECT 1 FROM partes WHERE cnj = ? AND nome = ? AND polo IS ?
+                   AND documento IS ? AND origem_documento IS ?""",
+                (cnj, parte.nome, parte.polo, parte.documento, parte.origem_documento),
+            ).fetchone()
+            if duplicada is None:
+                raise
 
     def por_cnj(self, cnj: str) -> list[tuple[Parte, Proveniencia]]:
         """Recupera partes, advogados e proveniências na ordem de armazenamento."""
@@ -463,14 +502,35 @@ class RepositorioEventos(_Repositorio):
             (evento.id, evento.tipo, evento.cnj, _json(evento.payload), _data_para_texto(evento.criado_em)),
         )
 
-    def pendentes(self, limite: int = 50) -> list[Evento]:
-        """Lista eventos não entregues em ordem de criação crescente."""
+    def pendentes(self, limite: int = 50, max_tentativas: int | None = None) -> list[Evento]:
+        """Lista eventos não entregues; o teto é aplicado ANTES do limite.
+
+        Sem ``max_tentativas``, lista todos os pendentes (visão de diagnóstico);
+        com ele, exclui os retidos para não deixá-los travarem a fila.
+        """
         _validar_limite(limite)
-        linhas = self._conexao.execute(
-            """SELECT * FROM eventos_outbox WHERE entregue_em IS NULL
-               ORDER BY criado_em, rowid LIMIT ?""", (limite,)
-        ).fetchall()
+        if max_tentativas is not None and (type(max_tentativas) is not int or max_tentativas < 0):
+            raise ValueError("max_tentativas deve ser inteiro não negativo ou None.")
+        consulta = "SELECT * FROM eventos_outbox WHERE entregue_em IS NULL"
+        parametros: list[object] = []
+        if max_tentativas is not None:
+            consulta += " AND entregas_tentativas < ?"
+            parametros.append(max_tentativas)
+        consulta += " ORDER BY criado_em, rowid LIMIT ?"
+        parametros.append(limite)
+        linhas = self._conexao.execute(consulta, tuple(parametros)).fetchall()
         return [self._evento(linha) for linha in linhas]
+
+    def contar_retidos(self, max_tentativas: int) -> int:
+        """Conta eventos ainda pendentes que atingiram o teto de tentativas."""
+        if type(max_tentativas) is not int or max_tentativas < 0:
+            raise ValueError("max_tentativas deve ser inteiro não negativo.")
+        linha = self._conexao.execute(
+            """SELECT COUNT(*) FROM eventos_outbox
+               WHERE entregue_em IS NULL AND entregas_tentativas >= ?""",
+            (max_tentativas,),
+        ).fetchone()
+        return int(linha[0])
 
     def marcar_entregue(self, id: str, em: datetime) -> None:
         """Marca a entrega sem apagar o evento; id inexistente gera KeyError."""

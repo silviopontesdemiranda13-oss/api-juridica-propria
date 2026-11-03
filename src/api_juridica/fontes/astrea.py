@@ -83,9 +83,12 @@ def _ler_linhas(
 
 
 def ler_exportacao_csv(caminho: Path) -> ExportacaoAstrea:
-    """Lê CSV UTF-8 (BOM opcional), com a primeira linha como cabeçalho."""
+    """Lê CSV UTF-8 (BOM opcional); estrutura inválida é recusa, nunca ausência."""
     with caminho.open("r", encoding="utf-8-sig", newline="") as arquivo:
-        return _ler_linhas(caminho, None, csv.reader(arquivo))
+        try:
+            return _ler_linhas(caminho, None, csv.reader(arquivo, strict=True))
+        except csv.Error as exc:
+            raise ValueError(f"estrutura CSV inválida em {caminho.name}: {exc}") from exc
 
 
 def ler_exportacao_xlsx(caminho: Path, aba: str | None = None) -> ExportacaoAstrea:

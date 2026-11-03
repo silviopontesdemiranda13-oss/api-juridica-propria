@@ -199,13 +199,15 @@ class TestWebhooks(TestCase):
         comparar.assert_called_once()
 
     def test_validar_destino_aceita_tabela_publica_https(self) -> None:
-        """HTTPS público aceita caminho, consulta e porta 443 explícita."""
+        """HTTPS público aceita caminho, consulta e porta 443 explícita.
+
+        IP literal — inclusive público — não é destino válido: webhooks
+        devem apontar para hostnames.
+        """
         urls = (
             "https://api.exemplo.com.br/webhooks",
             "https://exemplo.com:443/x",
             "https://exemplo.com.br/a?b=1",
-            "https://8.8.8.8/x",
-            "https://[2606:4700:4700::1111]/x",
         )
         for url in urls:
             with self.subTest(url=url):
@@ -221,20 +223,26 @@ class TestWebhooks(TestCase):
             ("https://", "hostname vazio"),
             ("https://localhost/x", "localhost não é permitido"),
             ("https://LOCALHOST./x", "localhost não é permitido"),
-            ("https://10.0.0.1", "IP não público não é permitido"),
-            ("https://172.16.0.1", "IP não público não é permitido"),
-            ("https://192.168.0.1", "IP não público não é permitido"),
-            ("https://127.0.0.1", "IP não público não é permitido"),
-            ("https://169.254.1.1", "IP não público não é permitido"),
-            ("https://0.0.0.0", "IP não público não é permitido"),
-            ("https://224.0.0.1", "IP não público não é permitido"),
-            ("https://240.0.0.1", "IP não público não é permitido"),
-            ("https://[::1]/x", "IP não público não é permitido"),
-            ("https://[fe80::1]/x", "IP não público não é permitido"),
-            ("https://[fc00::1]/x", "IP não público não é permitido"),
-            ("https://[::]/x", "IP não público não é permitido"),
-            ("https://[ff02::1]/x", "IP não público não é permitido"),
-            ("https://[::ffff:127.0.0.1]/x", "IP não público não é permitido"),
+            ("https://10.0.0.1", "IP literal não é permitido; use hostname https"),
+            ("https://172.16.0.1", "IP literal não é permitido; use hostname https"),
+            ("https://192.168.0.1", "IP literal não é permitido; use hostname https"),
+            ("https://127.0.0.1", "IP literal não é permitido; use hostname https"),
+            ("https://169.254.1.1", "IP literal não é permitido; use hostname https"),
+            ("https://0.0.0.0", "IP literal não é permitido; use hostname https"),
+            ("https://224.0.0.1", "IP literal não é permitido; use hostname https"),
+            ("https://240.0.0.1", "IP literal não é permitido; use hostname https"),
+            ("https://[::1]/x", "IP literal não é permitido; use hostname https"),
+            ("https://[fe80::1]/x", "IP literal não é permitido; use hostname https"),
+            ("https://[fc00::1]/x", "IP literal não é permitido; use hostname https"),
+            ("https://[::]/x", "IP literal não é permitido; use hostname https"),
+            ("https://[ff02::1]/x", "IP literal não é permitido; use hostname https"),
+            ("https://[2606:4700:4700::1111]/x", "IP literal não é permitido; use hostname https"),
+            ("https://[::ffff:127.0.0.1]/x", "IP literal não é permitido; use hostname https"),
+            ("https://2130706433/x", "IP literal não é permitido; use hostname https"),
+            ("https://127.1/x", "IP literal não é permitido; use hostname https"),
+            ("https://0x7f000001/x", "IP literal não é permitido; use hostname https"),
+            ("https://0177.0.0.1/x", "IP literal não é permitido; use hostname https"),
+            ("https://8.8.8.8/x", "IP literal não é permitido; use hostname https"),
             ("https://user:pass@exemplo.com/x", "credenciais na URL não são permitidas"),
             ("https://@exemplo.com/x", "credenciais na URL não são permitidas"),
             ("https://exemplo.com/x#frag", "fragmento não é permitido"),

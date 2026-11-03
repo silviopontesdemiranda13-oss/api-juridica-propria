@@ -1,14 +1,16 @@
 """Consumidor offline: falhas de execução e de cobertura são estados distintos."""
 from __future__ import annotations
 
+import json
 import logging
 from collections.abc import Mapping
+from dataclasses import replace
 from typing import Literal, Protocol, cast
 
 from api_juridica.cnj import validar
 from api_juridica.estados import EstadoCobertura
-from api_juridica.jobs import FilaJobs, JobRecord
-from api_juridica.modelos import PedidoConsulta, ResultadoFonte
+from api_juridica.jobs import FilaJobs, JobRecord, LeasePerdido
+from api_juridica.modelos import PedidoConsulta, ResultadoFonte, para_dict
 from api_juridica.store import Banco
 
 _LOG = logging.getLogger(__name__)
@@ -22,22 +24,76 @@ class ExecutorConsultas(Protocol):
         ...
 
 
+def _reintentar(fila: FilaJobs, job: JobRecord, motivo: str) -> None:
+    """Registra falha recuperável; reserva perdida é problema do dono novo."""
+    try:
+        fila.falhar(job.id, job.lease_id, motivo)
+    except LeasePerdido:
+        _LOG.warning("Job %s: lease perdido antes de registrar a falha; resultado descartado", job.id)
+    except KeyError as exc:
+        _LOG.warning("Job %s: %s", job.id, exc)
+
+
 def _processar_job(job: JobRecord, fila: FilaJobs, banco: Banco, executor: ExecutorConsultas) -> None:
-    """Confirma observações e conclusão juntas ou registra uma falha recuperável."""
+    """Executa com isolamento por fonte; erro≠vazio em todas as camadas.
+
+    Persistência é por fonte e idempotente: uma fonte com observações
+    inválidas vira INDISPONIVEL documentada, sem apagar a coleta das outras.
+    Exceção do executor é falha do job (retentativa); reserva perdida em
+    qualquer momento nunca sobrescreve o dono atual.
+    """
     pedido = PedidoConsulta(
         tipo=cast(Literal["consulta_cnj", "atualizacao_cnj"], job.tipo),
         cnj=job.cnj, criado_por=job.criado_por, criado_em=job.criado_em,
     )
     try:
-        resultados = executor.executar(pedido)
-        with banco.transacao():
-            for resultado in resultados:
-                for obs in resultado.observacoes:
-                    banco.observacoes.adicionar(obs)
-            fila.concluir(job.id, resultados)
+        try:
+            resultados = executor.executar(pedido)
+        except Exception as exc:
+            _LOG.exception("Falha na execução do job %s", job.id)
+            _reintentar(fila, job, f"{type(exc).__name__}: {exc}")
+            return
+        finais: list[ResultadoFonte] = []
+        for resultado in resultados:
+            degradado = resultado
+            try:
+                with banco.transacao():
+                    for obs in resultado.observacoes:
+                        banco.observacoes.adicionar(obs)
+            except Exception as exc:
+                _LOG.exception(
+                    "Falha ao persistir observações da fonte %s no job %s", resultado.fonte, job.id
+                )
+                degradado = replace(
+                    resultado,
+                    estado=EstadoCobertura.INDISPONIVEL,
+                    erro=f"falha ao persistir observações: {type(exc).__name__}: {exc}",
+                    resumo={},
+                    observacoes=(),
+                )
+            try:
+                # o resultado que chega ao concluir precisa ser serializável —
+                # inclusive o degradado; caso contrário, degrada mais fundo.
+                json.dumps(para_dict(degradado), ensure_ascii=False)
+            except (TypeError, ValueError, RecursionError) as exc:
+                _LOG.exception(
+                    "Resultado não serializável da fonte %s no job %s", resultado.fonte, job.id
+                )
+                degradado = replace(
+                    degradado,
+                    estado=EstadoCobertura.INDISPONIVEL,
+                    erro=f"resultado não serializável: {type(exc).__name__}: {exc}",
+                    resumo={},
+                    observacoes=(),
+                )
+            finais.append(degradado)
+        try:
+            fila.concluir(job.id, job.lease_id, finais)
+        except LeasePerdido:
+            _LOG.warning("Job %s: lease perdido antes de concluir; novo dono decide", job.id)
     except Exception as exc:
-        _LOG.exception("Falha no processamento do job %s", job.id)
-        fila.falhar(job.id, f"{type(exc).__name__}: {exc}")
+        _LOG.exception("Falha inesperada no processamento do job %s", job.id)
+        _reintentar(fila, job, f"{type(exc).__name__}: {exc}")
 
 
 def rodar_um(fila: FilaJobs, banco: Banco, executor: ExecutorConsultas) -> bool:

@@ -43,6 +43,23 @@ registrar_migracao(2, """
     CREATE INDEX jobs_por_identidade ON jobs (tipo, cnj, criado_por, estado);
 """)
 
+# Migração 3: coluna do dono do lease. lease_id EXISTE SOMENTE a partir daqui —
+# jamais o adicione à migração 2: bancos já criados não reexecutam versões
+# aplicadas e uma migração nova é o único caminho de upgrade seguro.
+registrar_migracao(3, "ALTER TABLE jobs ADD COLUMN lease_id TEXT;")
+
+
+class LeasePerdido(Exception):
+    """A reserva do job não pertence mais a quem tentou escrever.
+
+    Um consumidor cujo lease expirou (e foi retomado por outro) jamais pode
+    sobrescrever o resultado alheio nem reabrir job concluído.
+    """
+
+    def __init__(self, id: str) -> None:
+        super().__init__(f"lease perdido para o job {id}")
+        self.id = id
+
 
 def _normalizar_data(valor: datetime) -> datetime:
     """Recusa instantes ingênuos e normaliza comparações para UTC."""
@@ -89,9 +106,11 @@ def _observacao_dos_dados(dados: dict[str, Any]) -> Observacao:
 
 
 def _resultados_do_json(texto: str | None) -> tuple[ResultadoFonte, ...]:
-    """Lê resultados completos; JSON inválido nunca vira lista vazia."""
-    if texto is None or texto == "":
+    """Lê resultados completos; JSON inválido ou vazio nunca vira lista vazia."""
+    if texto is None:
         return ()
+    if texto == "":
+        raise ValueError("resultados_json vazio em job concluído: corrupção de persistência")
     dados = json.loads(texto)
     if not isinstance(dados, list):
         raise ValueError("Resultados armazenados devem ser uma lista JSON.")
@@ -118,6 +137,7 @@ class JobRecord:
     criado_em: datetime
     estado: EstadoExecucao
     tentativas: int
+    lease_id: str
     lease_expira_em: datetime | None
     erro: str | None
 
@@ -166,10 +186,16 @@ class FilaJobs:
         return id_job
 
     def obter(self, id: str) -> VisaoJob | None:
-        """Recupera a visão completa; somente id inexistente retorna None."""
+        """Recupera a visão completa; somente id inexistente retorna None.
+
+        Job concluído sem resultados armazenados é corrupção de persistência:
+        erro explícito, nunca resultado vazio silencioso.
+        """
         linha = self._conexao.execute("SELECT * FROM jobs WHERE id = ?", (id,)).fetchone()
         if linha is None:
             return None
+        if linha["estado"] == EstadoExecucao.CONCLUIDA.value and linha["resultados_json"] is None:
+            raise ValueError(f"job {id} concluído sem resultados armazenados: corrupção de persistência")
         return VisaoJob(
             id=linha["id"], tipo=linha["tipo"], cnj=linha["cnj"],
             estado=EstadoExecucao(linha["estado"]), criado_por=linha["criado_por"],
@@ -204,43 +230,55 @@ class FilaJobs:
             ).fetchone()
             if linha is None:
                 return None
+            lease_id = uuid4().hex
             self._conexao.execute(
                 """UPDATE jobs SET estado = ?, iniciado_em = COALESCE(iniciado_em, ?),
-                   lease_expira_em = ? WHERE id = ?""",
-                (EstadoExecucao.EM_EXECUCAO.value, agora_texto, _data_para_texto(lease), linha["id"]),
+                   lease_expira_em = ?, lease_id = ? WHERE id = ?""",
+                (EstadoExecucao.EM_EXECUCAO.value, agora_texto, _data_para_texto(lease), lease_id, linha["id"]),
             )
             reserva = JobRecord(
                 id=linha["id"], tipo=linha["tipo"], cnj=linha["cnj"], criado_por=linha["criado_por"],
                 criado_em=_data_do_texto(linha["criado_em"]), estado=EstadoExecucao.EM_EXECUCAO,
-                tentativas=linha["tentativas"], lease_expira_em=lease, erro=linha["erro"],
+                tentativas=linha["tentativas"], lease_id=lease_id, lease_expira_em=lease, erro=linha["erro"],
             )
         _LOG.debug("Job reservado: %s", reserva.id)
         return reserva
 
-    def concluir(self, id: str, resultados: list[ResultadoFonte]) -> None:
-        """Persiste os resultados e encerra o lease, limpando o erro corrente."""
+    def _exigir_reserva(self, id: str, lease_id: str) -> None:
+        """Distingue id inexistente de reserva perdida; nunca deixa passar."""
+        linha = self._conexao.execute("SELECT id FROM jobs WHERE id = ?", (id,)).fetchone()
+        if linha is None:
+            raise KeyError(id)
+        raise LeasePerdido(id)
+
+    def concluir(self, id: str, lease_id: str, resultados: list[ResultadoFonte]) -> None:
+        """Persiste os resultados do dono do lease; reserva obsoleta é recusada."""
         resultados_json = json.dumps(para_dict(tuple(resultados)), ensure_ascii=False)
         cursor = self._conexao.execute(
             """UPDATE jobs SET estado = ?, concluido_em = ?, lease_expira_em = NULL,
-               resultados_json = ?, erro = NULL WHERE id = ?""",
-            (EstadoExecucao.CONCLUIDA.value, _data_para_texto(self._agora()), resultados_json, id),
+               lease_id = NULL, resultados_json = ?, erro = NULL
+               WHERE id = ? AND estado = ? AND lease_id = ?""",
+            (EstadoExecucao.CONCLUIDA.value, _data_para_texto(self._agora()), resultados_json,
+             id, EstadoExecucao.EM_EXECUCAO.value, lease_id),
         )
         if cursor.rowcount == 0:
-            raise KeyError(id)
+            self._exigir_reserva(id, lease_id)
         _LOG.debug("Job concluído: %s", id)
 
-    def falhar(self, id: str, motivo: str) -> None:
-        """Conta uma falha, reenfileirando até o teto sem perder o diagnóstico."""
+    def falhar(self, id: str, lease_id: str, motivo: str) -> None:
+        """Conta falha do dono do lease; job alheio ou terminal é intocável."""
         cursor = self._conexao.execute(
             """UPDATE jobs SET tentativas = tentativas + 1,
                estado = CASE WHEN tentativas + 1 < ? THEN ? ELSE ? END,
                concluido_em = CASE WHEN tentativas + 1 < ? THEN NULL ELSE ? END,
-               lease_expira_em = NULL, erro = ? WHERE id = ?""",
+               lease_expira_em = NULL, lease_id = NULL, erro = ?
+               WHERE id = ? AND estado = ? AND lease_id = ?""",
             (self._max_tentativas, EstadoExecucao.PENDENTE.value, EstadoExecucao.FALHOU.value,
-             self._max_tentativas, _data_para_texto(self._agora()), motivo, id),
+             self._max_tentativas, _data_para_texto(self._agora()), motivo,
+             id, EstadoExecucao.EM_EXECUCAO.value, lease_id),
         )
         if cursor.rowcount == 0:
-            raise KeyError(id)
+            self._exigir_reserva(id, lease_id)
         _LOG.warning("Falha registrada no job %s: %s", id, motivo)
 
     def expirar_leases(self) -> int:

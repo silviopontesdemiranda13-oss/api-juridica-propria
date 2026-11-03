@@ -162,13 +162,17 @@ def test_hash_substitui_id_ausente_sem_inventar_identificador() -> None:
     assert resultado.observacoes[0].proveniencia.id_externo == "hash-ficticio"
 
 
-def test_consulta_nominal_sem_cnj_na_publicacao_nao_inventa_numero() -> None:
-    """Publicações sem identidade processual continuam com conteúdo íntegro."""
+def test_consulta_nominal_sem_cnj_na_publicacao_fica_explicita() -> None:
+    """Sem identidade comprovada em consulta nominal, a observação não é armazenada.
+
+    O item é contabilizado como ``sem_identidade`` no resumo — conteúdo sem
+    processo atribuível nunca vira observação com cnj vazio.
+    """
     filtros = FiltrosDjen(nome_parte="Pessoa Fictícia", inicio=INICIO, fim=FIM)
     item = {"texto": "Publicação fictícia sem número"}
     resultado = AdaptadorDjen(TransporteFalso(resposta_json([item]))).consultar_publicacoes(filtros)
-    assert resultado.observacoes[0].cnj == ""
-    assert resultado.observacoes[0].conteudo == item
+    assert resultado.observacoes == ()
+    assert resultado.resumo["sem_identidade"] == 1
 
 
 @pytest.mark.parametrize("payload", [
