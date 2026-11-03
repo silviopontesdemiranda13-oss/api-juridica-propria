@@ -1,6 +1,6 @@
-# Arquitetura proposta
+# Arquitetura
 
-**Status: proposta, não implementada.** As decisões abaixo são de engenharia para o projeto. As evidências de funcionalidades e restrições dos fornecedores estão nos [pareceres de pesquisa](pesquisa/README.md).
+**Status: implementada em sua maior parte (offline).** As decisões abaixo orientaram o código atual — núcleo, persistência, fila, outbox, fachada WSGI e reconciliação estão implementados e testados; homologação de fontes (P3) e produção de eventos permanecem pendências explícitas. As evidências de funcionalidades e restrições dos fornecedores estão nos [pareceres de pesquisa](pesquisa/README.md).
 
 ## Fluxo
 

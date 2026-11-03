@@ -22,6 +22,11 @@ Separar credenciais da API própria, credenciais dos fornecedores e credenciais 
 
 Comunicar de forma privada ao responsável pelo repositório. Não anexar segredos nem dados de clientes a issues, mesmo privadas. Se houver exposição de credencial, interromper o uso e coordenar revogação/rotação; apagar o arquivo não remove cópias do histórico Git.
 
-## Estado inicial
+## Estado atual
 
-Este commit contém documentação, não um serviço em execução. Nenhum certificado, token de integração ou dado de cliente é necessário para ler os documentos.
+O código implementa uma API HTTP WSGI offline por construção, fila de jobs durável em SQLite e CLI local; nenhum serviço externo é chamado sem transporte injetado. Nenhum certificado, token de integração ou dado de cliente é necessário para ler os documentos ou rodar a suíte.
+
+## Notas operacionais
+
+- O comando `chave-criar` imprime a chave plana UMA vez no stdout, no ato da criação — não a capture em logs, CI ou sistemas de integração; o banco guarda só o hash.
+- `openpyxl` é dependência opcional: o núcleo é 100% stdlib; XLSX/XLSM de exportações Astrea só são lidos se `openpyxl` estiver instalado (erro claro caso contrário).
