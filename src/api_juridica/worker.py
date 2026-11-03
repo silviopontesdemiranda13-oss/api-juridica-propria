@@ -34,24 +34,29 @@ def _reintentar(fila: FilaJobs, job: JobRecord, motivo: str) -> None:
         _LOG.warning("Job %s: %s", job.id, exc)
 
 
+def _texto_seguro(valor: object) -> str:
+    """String armazenável: UTF-8 real, sem surrogates; inaceitável vira U+FFFD."""
+    return str(valor).encode("utf-8", "replace").decode("utf-8")
+
+
 def _serializar_agregado(finais: list[ResultadoFonte], candidato: ResultadoFonte) -> None:
     """Reproduz exatamente o que ``concluir`` fará com o resultado acumulado.
 
     A validação usa o AGREGADO real (mesma profundidade da serialização final,
     sem gap de fronteira), acrescenta margem de envelope para consumidores
-    posteriores (resposta HTTP, logs) e exige UTF-8 válido — o SQLite rejeita
-    surrogates que ``json.dumps`` em ``str`` aceita.
+    posteriores (resposta HTTP, logs) e exige UTF-8 válido e JSON estrito
+    (``allow_nan=False`` — inf/NaN não são JSON e a API os recusa).
     """
     carga: object = para_dict(tuple(finais + [candidato]))
     for _ in range(4):  # margem: envelopes downstream ficam acima disto
         carga = {"envelope": carga}
-    json.dumps(carga, ensure_ascii=False).encode("utf-8")
+    json.dumps(carga, ensure_ascii=False, allow_nan=False).encode("utf-8")
 
 
 def _validar_no_agregado(
     candidato: ResultadoFonte,
     finais: list[ResultadoFonte],
-    fonte: str,
+    fonte: object,
     id_job: str,
 ) -> ResultadoFonte:
     """Garante que o resultado — ou sua degradação — sobrevive ao concluir."""
@@ -64,7 +69,7 @@ def _validar_no_agregado(
         degradado = replace(
             degradado,
             estado=EstadoCobertura.INDISPONIVEL,
-            erro=f"resultado não serializável: {type(exc).__name__}: {exc}",
+            erro=_texto_seguro(f"resultado não serializável: {type(exc).__name__}: {exc}"),
             resumo={},
             observacoes=(),
         )
@@ -72,13 +77,13 @@ def _validar_no_agregado(
         _serializar_agregado(finais, degradado)
         return degradado
     except (TypeError, ValueError, RecursionError) as exc:
-        # improvável por construção (só strings e contêineres vazios);
+        # improvável por construção (strings sanitizadas e contêineres vazios);
         # descarta o resultado original preservando o diagnóstico da fonte
         _LOG.exception("Degradação ainda não serializável da fonte %s no job %s", fonte, id_job)
         return ResultadoFonte(
-            fonte=str(fonte),
+            fonte=_texto_seguro(fonte),
             estado=EstadoCobertura.INDISPONIVEL,
-            erro=f"resultado descartado: não serializável ({type(exc).__name__})",
+            erro=_texto_seguro(f"resultado descartado: não serializável ({type(exc).__name__})"),
             resumo={},
             observacoes=(),
         )
@@ -105,24 +110,27 @@ def _processar_job(job: JobRecord, fila: FilaJobs, banco: Banco, executor: Execu
             return
         finais: list[ResultadoFonte] = []
         for resultado in resultados:
-            degradado = resultado
+            # valida ANTES de persistir: nada não-representável entra no banco
+            candidato = _validar_no_agregado(resultado, finais, resultado.fonte, job.id)
             try:
                 with banco.transacao():
-                    for obs in resultado.observacoes:
+                    for obs in candidato.observacoes:
                         banco.observacoes.adicionar(obs)
             except Exception as exc:
                 _LOG.exception(
                     "Falha ao persistir observações da fonte %s no job %s", resultado.fonte, job.id
                 )
                 degradado = replace(
-                    resultado,
+                    candidato,
                     estado=EstadoCobertura.INDISPONIVEL,
-                    erro=f"falha ao persistir observações: {type(exc).__name__}: {exc}",
+                    erro=_texto_seguro(
+                        f"falha ao persistir observações: {type(exc).__name__}: {exc}"
+                    ),
                     resumo={},
                     observacoes=(),
                 )
-            degradado = _validar_no_agregado(degradado, finais, resultado.fonte, job.id)
-            finais.append(degradado)
+                candidato = _validar_no_agregado(degradado, finais, resultado.fonte, job.id)
+            finais.append(candidato)
         try:
             fila.concluir(job.id, job.lease_id, finais)
         except LeasePerdido:

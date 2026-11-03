@@ -32,8 +32,10 @@ def agora_utc() -> datetime:
 
 
 def json_canonico(valor: Any) -> str:
-    """JSON canônico (chaves ordenadas) — base dos hashes de conteúdo."""
-    return json.dumps(valor, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str)
+    """JSON canônico estrito (chaves ordenadas, sem inf/NaN) — base dos hashes."""
+    return json.dumps(
+        valor, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False, default=str
+    )
 
 
 def hash_de_conteudo(cnj: str, tipo: str, conteudo: dict[str, Any]) -> str:

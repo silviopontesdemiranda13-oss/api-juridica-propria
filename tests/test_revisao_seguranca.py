@@ -619,7 +619,9 @@ def test_worker_degrada_fonte_com_resumo_e_conteudo_nao_serializaveis(banco: Ban
     assert degradada.estado is EstadoCobertura.INDISPONIVEL
     assert degradada.resumo == {}  # degradado limpo: serializável por construção
     assert degradada.observacoes == ()
-    assert "falha ao persistir" in (degradada.erro or "")
+    # com validação ANTES da persistência, o date no resumo falha já na validação
+    # (nada da fonte defeituosa chega ao banco — melhor que degradar pós-fato)
+    assert "não serializável" in (degradada.erro or "")
     assert banco.observacoes.contar() == 1  # a fonte saudável permanece intacta
 
 
@@ -711,7 +713,8 @@ def test_worker_degrada_fonte_com_surrogate_unicode_no_resumo(banco: Banco, orde
 
 def test_worker_degrada_fonte_com_surrogate_no_conteudo_da_observacao(banco: Banco) -> None:
     """Surrogate no conteúdo: `Observacao.criar` já rejeita na fronteira do modelo;
-    um adaptador que construa a observação direto cai na guarda de persistência."""
+    um adaptador que construa a observação direto cai na validação — e nunca
+    entra no banco, porque a validação agora precede a persistência."""
     fila = FilaJobs(banco)
     id_job = fila.submeter(_pedido())
     ruim = ResultadoFonte(
@@ -735,3 +738,66 @@ def test_worker_degrada_fonte_com_surrogate_no_conteudo_da_observacao(banco: Ban
     assert degradada.estado is EstadoCobertura.INDISPONIVEL
     assert degradada.observacoes == ()
     assert banco.observacoes.contar() == 1  # só a fonte saudável persistiu
+
+
+@pytest.mark.parametrize("ordem", [["ruim", "boa"], ["boa", "ruim"]])
+def test_worker_degrada_fonte_cujo_nome_contem_surrogate(banco: Banco, ordem: list) -> None:
+    """Surrogate no NOME da fonte não derruba o job; o nome é sanitizado no fallback."""
+    fila = FilaJobs(banco)
+    id_job = fila.submeter(_pedido())
+    ruim = ResultadoFonte("fonte_\ud800", EstadoCobertura.COMPLETO_NO_ESCOPO)  # type: ignore[arg-type]
+    boa = ResultadoFonte(
+        "fonte_boa", EstadoCobertura.COMPLETO_NO_ESCOPO, observacoes=(_observacao(_pedido().cnj),)
+    )
+    fontes = {"ruim": ruim, "boa": boa}
+    assert rodar_um(fila, banco, ExecutorFixo([fontes[chave] for chave in ordem])) is True
+
+    visao = fila.obter(id_job)
+    assert visao is not None
+    assert visao.estado is EstadoExecucao.CONCLUIDA
+    assert visao.cobertura_resumida is EstadoCobertura.PARCIAL
+    degradada = next(r for r in visao.resultados if "fonte_boa" not in r.fonte)
+    assert degradada.estado is EstadoCobertura.INDISPONIVEL
+    assert "\ud800" not in degradada.fonte  # sanitizado: UTF-8 real
+    assert degradada.fonte.encode("utf-8")  # armazenável
+    assert "não serializável" in (degradada.erro or "")
+    assert banco.observacoes.contar() == 1
+
+
+@pytest.mark.parametrize("valor_nao_finito", [float("inf"), float("nan")])
+@pytest.mark.parametrize("ordem", [["ruim", "boa"], ["boa", "ruim"]])
+def test_worker_rejeita_numeros_nao_finitos_no_json_do_resultado(
+    banco: Banco, valor_nao_finito: float, ordem: list
+) -> None:
+    """inf/NaN não são JSON: a fonte é degradada antes de persistir, e o job conclui.
+
+    A API responde com allow_nan=False — qualquer inf/NaN armazenado tornaria o
+    resultado INTEIRO (inclusive a fonte saudável) inacessível via HTTP 500.
+    """
+    fila = FilaJobs(banco)
+    id_job = fila.submeter(_pedido())
+    ruim = ResultadoFonte(
+        "fonte_infinita", EstadoCobertura.COMPLETO_NO_ESCOPO,
+        resumo={"valor": valor_nao_finito},
+    )
+    boa = ResultadoFonte(
+        "fonte_boa", EstadoCobertura.COMPLETO_NO_ESCOPO, observacoes=(_observacao(_pedido().cnj),)
+    )
+    fontes = {"ruim": ruim, "boa": boa}
+    assert rodar_um(fila, banco, ExecutorFixo([fontes[chave] for chave in ordem])) is True
+
+    visao = fila.obter(id_job)
+    assert visao is not None
+    assert visao.estado is EstadoExecucao.CONCLUIDA
+    assert visao.cobertura_resumida is EstadoCobertura.PARCIAL
+    degradada = next(r for r in visao.resultados if r.fonte == "fonte_infinita")
+    assert degradada.estado is EstadoCobertura.INDISPONIVEL
+    assert degradada.resumo == {}
+    assert "não serializável" in (degradada.erro or "")
+    # o job INTEIRO permanece servível como JSON estrito (como a API exige)
+    import json as _json
+
+    from api_juridica.modelos import para_dict
+
+    _json.dumps(para_dict(visao), ensure_ascii=False, allow_nan=False)
+    assert banco.observacoes.contar() == 1

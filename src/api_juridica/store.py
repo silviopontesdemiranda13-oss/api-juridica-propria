@@ -169,8 +169,8 @@ def _momento_para_texto(valor: datetime | None) -> str:
 
 
 def _json(valor: Any) -> str:
-    """Serializa JSON determinístico, preservando acentos e erros de tipo."""
-    return json.dumps(valor, sort_keys=True, ensure_ascii=False)
+    """Serializa JSON determinístico e ESTRITO: inf/NaN são erro, não dado."""
+    return json.dumps(valor, sort_keys=True, ensure_ascii=False, allow_nan=False)
 
 
 def _objeto_do_json(texto: str) -> dict[str, Any]:

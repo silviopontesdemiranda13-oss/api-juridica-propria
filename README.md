@@ -2,7 +2,7 @@
 
 Repositório privado para desenvolver uma API jurídica independente, orientada à carteira autorizada de um escritório, com proveniência, histórico e integrações homologadas por fonte.
 
-**Estado atual: implementação inicial completa e testada, 100% offline.** O núcleo (CNJ, estados, modelos), a persistência SQLite, a fila de jobs com leases, o outbox, a fachada HTTP WSGI, a reconciliação Astrea e a CLI estão implementados com **457 testes + 180 subtestes** passando. Nenhuma fonte judicial real é consultada: todos os adaptadores exigem transporte injetado e o catálogo de tribunais é deliberadamente vazio até a homologação (P3 do roadmap). Não há cron, deploy público ou monitoramento ativo.
+**Estado atual: implementação inicial completa e testada, 100% offline.** O núcleo (CNJ, estados, modelos), a persistência SQLite, a fila de jobs com leases, o outbox, a fachada HTTP WSGI, a reconciliação Astrea e a CLI estão implementados com **478 testes + 180 subtestes** passando. Nenhuma fonte judicial real é consultada: todos os adaptadores exigem transporte injetado e o catálogo de tribunais é deliberadamente vazio até a homologação (P3 do roadmap). Não há cron, deploy público ou monitoramento ativo.
 
 Judit, Escavador e Jusbrasil são referências de funcionalidades documentadas (ver `docs/pesquisa/`), não fontes de código proprietário a copiar.
 
